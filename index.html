@@ -72,7 +72,7 @@
     color:#f2f2f2;
     text-shadow:0 0 10px rgba(255,255,255,.25);
   }
-  .editor-body{display:grid;grid-template-columns:1.08fr 0.92fr;gap:0;overflow:hidden}
+  .editor-body{display:grid;grid-template-columns:1.1fr 0.9fr;gap:0;overflow:hidden}
   @media (max-width:980px){.editor-body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
   .pane{overflow:auto;padding:14px;border-right:1px solid var(--line)}
   .pane:last-child{border-right:0;background:#070707}
@@ -101,7 +101,7 @@
   .meta-row input{width:100%;background:#0c0c0c;border:1px solid #242424;color:var(--txt);
     border-radius:4px;padding:7px 8px;font-size:12px;font-family:inherit}
 
-  .kv{display:grid;grid-template-columns:1.1fr 78px 1.3fr 26px;gap:6px;align-items:center;margin-bottom:6px;}
+  .kv{display:grid;grid-template-columns:1.15fr 86px 1.25fr 26px;gap:6px;align-items:center;margin-bottom:6px;}
   .kv input,.kv select{width:100%;background:#0c0c0c;border:1px solid #242424;color:var(--txt);
     border-radius:4px;padding:6px 7px;font-size:12px;font-family:inherit;}
   .kv input:focus,.kv select:focus{outline:1px solid #555;border-color:#555}
@@ -131,6 +131,9 @@
   }
   .hint{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.45}
 
+  .preset-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .preset-bar button{font-size:11px;padding:5px 9px}
+
   /* MENU 3 CHẤM */
   .menu-wrap{position:relative}
   .menu-btn{
@@ -154,9 +157,50 @@
   .menu-item.active{background:#12233a;color:#9fd0ff;border:1px solid #1f6feb55}
   .menu-item .sub{margin-left:auto;font-size:10px;color:var(--dim)}
   .menu-sep{height:1px;background:#1c1c1c;margin:5px 4px}
+
+  /* GATE KHÓA */
+  .gate{
+    position:fixed;inset:0;z-index:200;background:#000;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;padding:20px;text-align:center;
+  }
+  .gate.hidden{display:none}
+  .gate-logo{
+    font-size:14px;color:#fff;letter-spacing:4px;font-weight:700;
+    text-shadow:0 0 16px rgba(255,42,42,.7);
+    font-family:"Apple Symbols","Times New Roman",serif;
+  }
+  .gate-title{color:var(--red);letter-spacing:2px;font-size:13px;font-weight:700}
+  .gate-sub{color:var(--dim);font-size:12px;max-width:420px;line-height:1.6}
+  .gate-box{display:flex;gap:8px;width:min(420px,100%)}
+  .gate-input{
+    flex:1;background:#0c0c0c;border:1px solid #2a2a2a;color:var(--txt);
+    border-radius:6px;padding:12px 14px;font-size:14px;font-family:inherit;
+    text-align:center;letter-spacing:1px;
+  }
+  .gate-input:focus{outline:1px solid var(--red);border-color:var(--red)}
+  .gate-btn{
+    background:#260808;border:1px solid #7a1818;color:#ffb3b3;
+    border-radius:6px;padding:12px 18px;font-size:13px;font-weight:700;letter-spacing:1px;
+  }
+  .gate-btn:hover{background:#3a0d0d;border-color:var(--red)}
+  .gate-err{color:var(--red);font-size:12px;min-height:18px}
+  .gate-ok{color:var(--green);font-size:12px;min-height:18px}
 </style>
 </head>
 <body>
+
+<div class="gate" id="gate">
+  <div class="gate-logo">𝓧𝓘Ê𝓜 </div>
+  <div class="gate-title">XIÊMAIM // CỔNG BẢO VỆ</div>
+  <div class="gate-sub">Nhập khóa truy cập để mở trình chỉnh sửa và trình ký mobileconfig.</div>
+  <div class="gate-box">
+    <input id="gateInput" class="gate-input" type="password" placeholder="Nhập khóa..." autocomplete="off" spellcheck="false">
+    <button class="gate-btn" onclick="tryUnlock()">MỞ KHÓA</button>
+  </div>
+  <div class="gate-err" id="gateErr"></div>
+  <div class="gate-ok" id="gateOk"></div>
+</div>
 
 <div class="topbar">
   <div class="brand">XIÊMAIM // TRÌNH KÝ v7.0</div>
@@ -205,7 +249,7 @@
   </div>
 </div>
 
-<div class="editor open" id="editor">
+<div class="editor" id="editor">
   <div class="editor-head">
     <div style="display:flex;align-items:center;gap:12px">
       <div class="editor-title">𝓧𝓘Ê𝓜 </div>
@@ -219,38 +263,23 @@
       <button class="green" onclick="exportProfile(false)">⬇ Tải XML</button>
       <button class="green" onclick="exportProfile(true)">⬇ Tải Nhị Phân</button>
 
-      <!-- MENU 3 CHẤM -->
       <div class="menu-wrap">
         <button class="menu-btn" onclick="toggleMenu(event)" title="Menu tệp">⋮</button>
         <div class="menu-drop" id="fileMenu">
-          <button class="menu-item" onclick="importFile()">
-            <span class="ico">📂</span> Mở tệp
-          </button>
-          <button class="menu-item" onclick="saveExportMenu()">
-            <span class="ico">💾</span> Lưu / Xuất tệp
-          </button>
-          <button class="menu-item" onclick="renameProfile()">
-            <span class="ico">✏️</span> Đổi tên
-          </button>
+          <button class="menu-item" onclick="importFile()"><span class="ico">📂</span> Mở tệp</button>
+          <button class="menu-item" onclick="saveExportMenu()"><span class="ico">💾</span> Lưu / Xuất tệp</button>
+          <button class="menu-item" onclick="renameProfile()"><span class="ico">✏️</span> Đổi tên</button>
           <div class="menu-sep"></div>
-          <button class="menu-item" onclick="checkStructure()">
-            <span class="ico">⚙️</span> Kiểm tra cấu trúc
-          </button>
+          <button class="menu-item" onclick="checkStructure()"><span class="ico">⚙️</span> Kiểm tra cấu trúc</button>
           <button class="menu-item" id="xmlEditItem" onclick="xmlEditMode()">
             <span class="ico">&lt;/&gt;</span> Xem / sửa mã XML
-            <span class="sub" id="xmlModeTag">Đang xem</span>
+            <span class="sub" id="xmlModeTag">Đang xem / sửa</span>
           </button>
           <div class="menu-sep"></div>
-          <button class="menu-item" onclick="switchToXmlView()">
-            <span class="ico">‹&gt;</span> XML
-          </button>
-          <button class="menu-item" onclick="switchToBinaryView()">
-            <span class="ico">01</span> Nhị phân
-          </button>
+          <button class="menu-item" onclick="switchToXmlView()"><span class="ico">‹&gt;</span> XML</button>
+          <button class="menu-item" onclick="switchToBinaryView()"><span class="ico">01</span> Nhị phân</button>
           <div class="menu-sep"></div>
-          <button class="menu-item" onclick="signWithMenu()">
-            <span class="ico">✍</span> Ký tệp <span class="sub">𝖃𝖎𝖊̂𝖒</span>
-          </button>
+          <button class="menu-item" onclick="signWithMenu()"><span class="ico">✍</span> Ký tệp <span class="sub">𝖃𝖎𝖊̂𝖒</span></button>
         </div>
       </div>
     </div>
@@ -263,7 +292,7 @@
       <div class="block">
         <div class="block-title"><span>Thông tin hồ sơ</span><span class="tag">GỐC</span></div>
         <div class="block-desc">
-          Thông tin định danh cấp cao nhất của tệp <b>.mobileconfig</b>: tên hiển thị trên iOS, mã định danh duy nhất, tổ chức phát hành và mã UUID dùng để iOS nhận diện toàn bộ hồ sơ.
+          Thông tin định danh cấp cao nhất của tệp <b>.mobileconfig</b>: tên hiển thị trên iOS, mã định danh, tổ chức phát hành và UUID nhận diện toàn bộ hồ sơ.
         </div>
         <div class="meta-row">
           <div><label>Tên hiển thị</label><input id="mDisplayName"></div>
@@ -282,7 +311,8 @@
       <div class="block">
         <div class="block-title"><span>Khối cấu hình #1 — FreeFire Config</span><span class="tag" id="keyCount">0 khóa</span></div>
         <div class="block-desc">
-          Phần chứa toàn bộ khóa cấu hình con. Mỗi khóa là một thiết lập (bật/tắt, chuỗi, số, mảng hoặc từ điển lồng nhau). Khóa dạng <b>từ điển</b> sẽ tự bung thành từng nút gạt con để chỉnh trực tiếp.
+          Bộ khóa Free Fire mở rộng: Aimlock / Kéo tâm / Ghim tâm / Recoil / ESP / FPS / Cảm ứng / Anti-ban / Banner.
+          Khóa dạng <b>từ điển</b> tự bung thành nút gạt con để chỉnh trực tiếp.
         </div>
         <div class="meta-row">
           <div><label>Tên khối</label><input id="pName"></div>
@@ -292,11 +322,17 @@
           <div><label>Loại khối</label><input id="pType"></div>
           <div><label>Phiên bản khối</label><input id="pVer" type="number" value="1"></div>
         </div>
+
         <div id="keysContainer"></div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <button onclick="addKey()">+ Thêm khóa</button>
-          <button onclick="addKeyGroup()">+ Thêm nhóm 3 khóa</button>
-          <button class="red" onclick="resetToDefault()">↺ Đặt lại mặc định FF</button>
+
+        <div class="preset-bar">
+          <button onclick="addKey()">+ Khóa mới</button>
+          <button class="secondary" onclick="addPreset('aim')">+ Nhóm AIMLOCK</button>
+          <button class="secondary" onclick="addPreset('recoil')">+ Nhóm RECOIL</button>
+          <button class="secondary" onclick="addPreset('esp')">+ Nhóm ESP</button>
+          <button class="secondary" onclick="addPreset('fps')">+ Nhóm FPS</button>
+          <button class="secondary" onclick="addPreset('touch')">+ Nhóm CẢM ỨNG</button>
+          <button class="red" onclick="resetToDefault()">↺ Đặt lại bộ FF đầy đủ</button>
         </div>
       </div>
     </div>
@@ -304,11 +340,11 @@
     <div class="pane">
       <div class="block-title"><span id="rightTitle">Nội dung XML</span><span class="tag" id="sizeInfo">— byte</span></div>
       <div class="block-desc" id="rightDesc">
-        Toàn bộ hồ sơ hiển thị dưới dạng plist XML. Có thể sửa trực tiếp ở đây rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược vào biểu mẫu bên trái.
+        Toàn bộ hồ sơ hiển thị dưới dạng plist XML thuần, không mã hóa. Sửa trực tiếp rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược vào biểu mẫu.
       </div>
       <textarea id="xmlArea" class="xml-area" spellcheck="false"></textarea>
       <div class="hint" id="rightHint">
-        Khóa dạng từ điển tự tách thành nút gạt con bên trái. Sửa XML tay → bấm “Nạp từ XML” để cập nhật lại.
+        Khi bấm <b>Ký tệp</b>, file xuất ra dạng XML dễ đọc. Nút <b>Tải Nhị Phân</b> vẫn dùng khi cần bplist00.
       </div>
     </div>
   </div>
@@ -321,39 +357,151 @@ const uuidv4 = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4
 })).toUpperCase();
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 
+/* KHÓA TRUY CẬP */
+const ACCESS_KEY = 'XIEMMAKEAIM-1211-2014-9999';
+const UNLOCK_STORAGE = 'xiemaim_unlocked';
+
+function tryUnlock(){
+  const val = $('gateInput').value.trim();
+  if (val === ACCESS_KEY){
+    $('gateErr').textContent = '';
+    $('gateOk').textContent = '✓ Đúng khóa. Đang mở trình chỉnh sửa...';
+    try { sessionStorage.setItem(UNLOCK_STORAGE, '1'); } catch {}
+    setTimeout(() => {
+      $('gate').classList.add('hidden');
+      openEditor();
+    }, 450);
+  } else {
+    $('gateOk').textContent = '';
+    $('gateErr').textContent = '✕ Sai khóa. Thử lại.';
+    $('gateInput').value = '';
+    $('gateInput').focus();
+  }
+}
+$('gateInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') tryUnlock();
+});
+try {
+  if (sessionStorage.getItem(UNLOCK_STORAGE) === '1') $('gate').classList.add('hidden');
+} catch {}
+
+/* BỘ KHÓA FF ĐẦY ĐỦ */
 function defaultEntries(){
   return [
-    {key:'VirtualDPI', type:'dict', value:'{"c20ad4d...9bff6710":true,"c51ce41...7fc2af39":true,"c9f0f89...97e236d":true}'},
-    {key:'com.dts.freefireth', type:'bool', value:true},
-    {key:'com.fx.gP0xBzZ3', type:'bool', value:true},
-    {key:'com.ghmTm.Ky7L', type:'bool', value:true},
-    {key:'d3d944...163e820', type:'bool', value:true},
-    {key:'data.dp.bo0st_Kx', type:'bool', value:true},
-    {key:'e4da3b...74a318d5', type:'bool', value:true},
-    {key:'fixRecoil_GH2', type:'bool', value:false},
-    {key:'gpuPush9z_PX90', type:'bool', value:true},
-    {key:'hzBuff.120.Hq93', type:'bool', value:true},
-    {key:'liteAim.zV_29X', type:'bool', value:false},
-    {key:'scrnBuff.XYT92', type:'bool', value:true},
-    {key:'sensXtnd.9zQI', type:'bool', value:true},
-    {key:'sys.opt.A1m1K_82', type:'bool', value:false},
-    {key:'Enabled', type:'bool', value:true},
-    {key:'EnableS...endering', type:'bool', value:true},
-    {key:'Enhance...eStability', type:'bool', value:true},
-    {key:'FreeFire...FixConfig', type:'bool', value:true},
-    {key:'HoldDuration', type:'real', value:0.08500000000000001},
-    {key:'IgnoreRecoil', type:'real', value:0.12},
-    {key:'FixDropFPS', type:'array', value:'[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]'},
-    {key:'Ghim Tầm', type:'bool', value:true},
-    {key:'Gun Cen...eduction', type:'bool', value:true}
+    /* Core / Anti-ban */
+    {key:'VirtualDPI', type:'dict', value:'{"c20ad4d...9bff6710":true,"c51ce41...7fc2af39":true,"c9f0f89...97e236d":true}', note:'DPI ảo dạng từ điển'},
+    {key:'com.dts.freefireth', type:'bool', value:true, note:'Hook gói FreeFire TH'},
+    {key:'com.fx.gP0xBzZ3', type:'bool', value:true, note:'Bypass lớp phụ'},
+    {key:'com.ghmTm.Ky7L', type:'bool', value:true, note:'Hook phụ FF'},
+    {key:'d3d944...163e820', type:'bool', value:true, note:'Chặn kiểm tra nền'},
+    {key:'data.dp.bo0st_Kx', type:'bool', value:true, note:'Tăng tốc xử lý dữ liệu'},
+    {key:'e4da3b...74a318d5', type:'bool', value:true, note:'Ẩn tiến trình lạ'},
+    {key:'gpuPush9z_PX90', type:'bool', value:true, note:'Đẩy GPU render'},
+    {key:'hzBuff.120.Hq93', type:'bool', value:true, note:'Buffer 120Hz'},
+    {key:'scrnBuff.XYT92', type:'bool', value:true, note:'Buffer màn hình'},
+    {key:'sensXtnd.9zQI', type:'bool', value:true, note:'Mở rộng vùng cảm ứng'},
+    {key:'sys.opt.A1m1K_82', type:'bool', value:false, note:'Tối ưu hệ thống sâu'},
+    {key:'liteAim.zV_29X', type:'bool', value:false, note:'Aim nhẹ'},
+    {key:'ANTI_BAN', type:'bool', value:true, note:'Chống ban cơ bản'},
+    {key:'BYPASS_FF', type:'bool', value:true, note:'Bypass kiểm tra FF'},
+    {key:'SAFE_MODE', type:'bool', value:true, note:'Chế độ an toàn'},
+    {key:'Enabled', type:'bool', value:true, note:'Bật cấu hình'},
+    {key:'EnableS...endering', type:'bool', value:true, note:'Bật render mượt'},
+    {key:'Enhance...eStability', type:'bool', value:true, note:'Tăng ổn định'},
+    {key:'FreeFire...FixConfig', type:'bool', value:true, note:'Sửa lỗi cấu hình FF'},
+
+    /* AIMLOCK / KÉO TÂM / GHIM TÂM */
+    {key:'AIMLOCK_V2', type:'bool', value:true, note:'Bật Aimlock V2'},
+    {key:'AIMLOCK_KEY', type:'string', value:'XIÊMAIMLOCK V2', note:'Khóa Aimlock'},
+    {key:'AIMLOCK_MODE', type:'string', value:'KÉO TÂM VIP', note:'Chế độ kéo tâm'},
+    {key:'AIMLOCK_RADIUS', type:'real', value:0.35, note:'Bán kính bám'},
+    {key:'AIMLOCK_SPEED', type:'real', value:1.25, note:'Tốc độ kéo'},
+    {key:'AIMLOCK_SMOOTH', type:'real', value:0.65, note:'Độ mượt'},
+    {key:'AIMLOCK_HEAD', type:'bool', value:true, note:'Ưu tiên đầu'},
+    {key:'AIMLOCK_NECK', type:'bool', value:true, note:'Ưu tiên cổ'},
+    {key:'AIMLOCK_BODY', type:'bool', value:false, note:'Ưu tiên thân'},
+    {key:'KEO_TAM_VIP', type:'bool', value:true, note:'Kéo tâm VIP'},
+    {key:'KEO_TAM_FOV', type:'integer', value:220, note:'Vùng FOV kéo tâm'},
+    {key:'GHIM_TAM_FREE', type:'bool', value:true, note:'Ghim tâm miễn phí'},
+    {key:'GHIM_TAM_RANGE', type:'integer', value:350, note:'Tầm ghim'},
+    {key:'GHIM_TAM_SPEED', type:'real', value:1.5, note:'Tốc độ ghim'},
+    {key:'AIM_ASSIST', type:'bool', value:true, note:'Hỗ trợ ngắm'},
+    {key:'AIM_LOCK_PRIORITY', type:'integer', value:2, note:'Ưu tiên mục tiêu'},
+    {key:'AIM_DRAG_X', type:'real', value:0.15, note:'Lực kéo ngang'},
+    {key:'AIM_DRAG_Y', type:'real', value:0.12, note:'Lực kéo dọc'},
+    {key:'AUTO_FIRE_LOCK', type:'bool', value:false, note:'Tự khóa bắn'},
+    {key:'MAGIC_BULLET', type:'bool', value:false, note:'Đạn ma thuật'},
+    {key:'MAGIC_HEAD', type:'bool', value:false, note:'Đạn ma thuật đầu'},
+    {key:'SILENT_AIM', type:'bool', value:true, note:'Aim im lặng'},
+    {key:'DRAG_HEAD', type:'bool', value:true, note:'Kéo đầu'},
+
+    /* RECOIL / SÚNG */
+    {key:'fixRecoil_GH2', type:'bool', value:true, note:'Sửa giật GH2'},
+    {key:'IgnoreRecoil', type:'real', value:0.12, note:'Bỏ qua giật'},
+    {key:'RECOIL_CONTROL', type:'bool', value:true, note:'Kiểm soát giật'},
+    {key:'RECOIL_X', type:'real', value:0.08, note:'Giảm giật ngang'},
+    {key:'RECOIL_Y', type:'real', value:0.14, note:'Giảm giật dọc'},
+    {key:'NO_RECOIL', type:'bool', value:true, note:'Không giật'},
+    {key:'BURST_LOCK', type:'bool', value:true, note:'Khóa loạt bắn'},
+    {key:'SPREAD_LOCK', type:'bool', value:true, note:'Khóa tản đạn'},
+    {key:'INSTANT_HIT', type:'bool', value:true, note:'Đánh tức thì'},
+    {key:'FAST_RELOAD', type:'bool', value:true, note:'Nạp nhanh'},
+    {key:'INFINITE_AMMO', type:'bool', value:false, note:'Đạn vô hạn'},
+    {key:'DAMAGE_BOOST', type:'real', value:1.2, note:'Tăng sát thương'},
+    {key:'RANGE_BOOST', type:'real', value:1.5, note:'Tăng tầm'},
+    {key:'FIRE_RATE', type:'real', value:1.1, note:'Tốc độ bắn'},
+    {key:'Gun Cen...eduction', type:'bool', value:true, note:'Giảm tâm súng'},
+    {key:'HoldDuration', type:'real', value:0.085, note:'Thời gian giữ'},
+    {key:'TAP_DURATION', type:'real', value:0.05, note:'Thời gian chạm'},
+    {key:'HOLD_DURATION', type:'real', value:0.085, note:'Thời gian giữ phụ'},
+    {key:'SHOT_DELAY', type:'real', value:0.02, note:'Độ trễ phát bắn'},
+
+    /* ESP / ĐỒ HỌA */
+    {key:'FixDropFPS', type:'array', value:'[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]', note:'Sửa tụt FPS'},
+    {key:'FPS_LIMIT', type:'integer', value:90, note:'Giới hạn FPS'},
+    {key:'FPS_BOOST', type:'bool', value:true, note:'Tăng FPS'},
+    {key:'HIGH_FPS', type:'bool', value:true, note:'FPS cao'},
+    {key:'GRAPHIC_SMOOTH', type:'bool', value:true, note:'Đồ họa mượt'},
+    {key:'SHADOW_OFF', type:'bool', value:true, note:'Tắt bóng đổ'},
+    {key:'ANTI_LAG', type:'bool', value:true, note:'Chống lag'},
+    {key:'RENDER_QUALITY', type:'integer', value:3, note:'Chất lượng render'},
+    {key:'SCREEN_SCALE', type:'real', value:1.0, note:'Tỉ lệ màn hình'},
+    {key:'ENEMY_COLOR', type:'bool', value:true, note:'Màu địch'},
+    {key:'ENEMY_RED', type:'string', value:'#FF0000', note:'Mã màu địch'},
+    {key:'ENEMY_OUTLINE', type:'bool', value:true, note:'Viền địch'},
+    {key:'ESP_LINE', type:'bool', value:true, note:'ESP đường'},
+    {key:'ESP_BOX', type:'bool', value:true, note:'ESP khung'},
+    {key:'ESP_DISTANCE', type:'bool', value:true, note:'ESP khoảng cách'},
+    {key:'ESP_HP', type:'bool', value:true, note:'ESP máu'},
+    {key:'ESP_NAME', type:'bool', value:false, note:'ESP tên'},
+    {key:'ESP_HEAD', type:'bool', value:true, note:'ESP đầu'},
+    {key:'WALLHACK', type:'bool', value:false, note:'Xuyên tường'},
+
+    /* CẢM ỨNG / DPI */
+    {key:'TOUCH_BOOST', type:'bool', value:true, note:'Tăng cảm ứng'},
+    {key:'TOUCH_SENSITIVITY', type:'real', value:1.2, note:'Độ nhạy cảm ứng'},
+    {key:'DPI_X', type:'integer', value:480, note:'DPI ngang'},
+    {key:'DPI_Y', type:'integer', value:480, note:'DPI dọc'},
+    {key:'MOUSE_SMOOTH', type:'real', value:0.5, note:'Mượt chuột'},
+    {key:'ACCELERATION', type:'bool', value:false, note:'Gia tốc'},
+    {key:'GYRO_ENABLE', type:'bool', value:false, note:'Con quay'},
+
+    /* BANNER / THÔNG TIN */
+    {key:'NHE TÂM_FreeFire', type:'string', value:'HỖ TRỢ KÉO TÂM VIP', note:'Ghi chú kéo tâm'},
+    {key:'PACK_NAME', type:'string', value:'XIÊMAIMLOCK V2', note:'Tên gói'},
+    {key:'PACK_AUTHOR', type:'string', value:'XIÊMAIM/byXIEM', note:'Tác giả'},
+    {key:'PACK_CONTACT', type:'string', value:'TikTok: XIÊM🎯🧩', note:'Liên hệ'},
+    {key:'PACK_NOTE', type:'string', value:'HỖ TRỢ KÉO TÂM VIP , MUA AIMLOCK IB XIÊMAIMLOCK V2', note:'Mô tả gói'},
+    {key:'PACK_KEY', type:'string', value:'XIEMMAKEAIM-1211-2014-9999', note:'Khóa gói'},
+    {key:'PACK_VERSION', type:'string', value:'7.8', note:'Phiên bản gói'}
   ];
 }
 
 let state = {
-  displayName: 'Neuro x Legend',
+  displayName: 'AIMLOCK V2',
   identifier: 'com.garena.frvn.freefirevn',
   organization: 'XIÊMAIM',
-  description: 'Cấu hình Free Fire VN',
+  description: 'HỖ TRỢ KÉO TÂM VIP — MUA AIMLOCK IB XIÊMAIMLOCK V2',
   version: 1,
   profileUUID: uuidv4(),
   removalDisallowed: false,
@@ -364,8 +512,7 @@ let state = {
   entries: defaultEntries()
 };
 
-let rightMode = 'xml'; // 'xml' | 'binary'
-let xmlEditable = true;
+let rightMode = 'xml';
 
 const ASCII_LOGO = String.raw`
 ██╗  ██╗██╗███████╗███╗   ███╗ █████╗ ██╗███╗   ███╗
@@ -397,14 +544,14 @@ const LINES = [
   ['',''],
   ['┌ Xem thêm  /  <span class="c-green">1 tệp mới</span>',''],
   ['│ KÝ  01/01',''],
-  ['│ Nguồn  <span class="c-cyan">xɪᴇ̂ᴍˣᴀɪᴍ㊝𝓕𝓻𝓮𝓮𝓕𝓲𝓻𝓮</span>','']
+  ['│ Nguồn  <span class="c-cyan">AIMLOCK V2.mobileconfig</span>','']
 ];
 
 const TREE_AFTER = [
   ['├─ <span class="c-green">TÊN</span>      [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
   ['│  Khối con  12 phần · 9 mục · Random Cyber',''],
-  ['├─ <span class="c-green">NHỊ PHÂN</span>  [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
-  ['│  bplist00 · Đã đối chiếu cặp',''],
+  ['├─ <span class="c-green">XML</span>      [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
+  ['│  Plist thuần · Không mã hóa',''],
   ['├─ <span class="c-green">KÝ</span>       [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
   ['│  Trình ký mobileconfig',''],
   ['├─ <span class="c-green">XÁC MINH</span> [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
@@ -438,12 +585,11 @@ function replaySign(){
       div.innerHTML = ln[0] || '&nbsp;';
       term.appendChild(div);
       $('wrap').scrollTop = $('wrap').scrollHeight;
-
       if (i === LINES.length - 1) {
         const prog = setTimeout(runProgress, 300);
         timers.push(prog);
       }
-    }, 60 * i);
+    }, 55 * i);
     timers.push(t);
   });
 }
@@ -469,12 +615,13 @@ function runProgress(){
       const done = setTimeout(() => {
         renderTreeAfter();
         $('catLogo').style.display = 'flex';
-        const dl = setTimeout(() => exportProfile(true), 800);
+        /* Xuất XML thuần, không mã hóa nhị phân */
+        const dl = setTimeout(() => exportProfile(false), 800);
         timers.push(dl);
       }, 300);
       timers.push(done);
     }
-  }, 85);
+  }, 80);
   timers.push(interval);
 }
 
@@ -486,7 +633,7 @@ function renderTreeAfter(){
       div.innerHTML = ln[0] || '&nbsp;';
       term.appendChild(div);
       $('wrap').scrollTop = $('wrap').scrollHeight;
-    }, 40 * i);
+    }, 35 * i);
     timers.push(t);
   });
 }
@@ -597,7 +744,7 @@ function parseXmlPlist(xmlText){
   return parseNode(rootDict);
 }
 
-/* BINARY */
+/* BINARY (vẫn giữ nút tải riêng) */
 function encodeBinaryPlist(obj){
   const objects = [];
   const refs = new Map();
@@ -837,10 +984,7 @@ function signFile(){
   replaySign();
 }
 
-function signWithMenu(){
-  closeMenu();
-  signFile();
-}
+function signWithMenu(){ closeMenu(); signFile(); }
 
 function syncStateToForm(){
   $('mDisplayName').value = state.displayName;
@@ -871,17 +1015,13 @@ function renderKeys(){
 
     const k = document.createElement('input');
     k.type = 'text'; k.value = e.key;
-    k.title = 'Tên khóa';
+    k.title = e.note || 'Tên khóa';
     k.oninput = () => { e.key = k.value; refreshXml(); };
 
     const t = document.createElement('select');
     const typeLabels = {
-      bool:'Bật/Tắt',
-      string:'Chuỗi',
-      integer:'Số nguyên',
-      real:'Số thực',
-      dict:'Từ điển',
-      array:'Mảng'
+      bool:'Bật/Tắt', string:'Chuỗi', integer:'Số nguyên',
+      real:'Số thực', dict:'Từ điển', array:'Mảng'
     };
     ['bool','string','integer','real','dict','array'].forEach(x=>{
       const o = document.createElement('option');
@@ -904,6 +1044,7 @@ function renderKeys(){
     if (e.type==='bool'){
       const sw = document.createElement('label');
       sw.className = 'switch';
+      sw.title = e.note || '';
       sw.innerHTML = `<input type="checkbox" ${e.value?'checked':''}><span class="track"></span><span>${e.value?'bật':'tắt'}</span>`;
       const cb = sw.querySelector('input');
       const label = sw.querySelector('span:last-child');
@@ -942,8 +1083,7 @@ function renderKeys(){
         drow.className = 'dict-row';
 
         const keyIn = document.createElement('input');
-        keyIn.type = 'text';
-        keyIn.value = kk;
+        keyIn.type = 'text'; keyIn.value = kk;
         keyIn.title = 'Khóa con trong từ điển';
         keyIn.onchange = () => {
           const cur = safeJson(e.value, {});
@@ -985,8 +1125,7 @@ function renderKeys(){
         }
 
         const rm = document.createElement('button');
-        rm.textContent = '✕';
-        rm.title = 'Xóa khóa con';
+        rm.textContent = '✕'; rm.title = 'Xóa khóa con';
         rm.onclick = () => {
           const cur = safeJson(e.value, {});
           delete cur[kk];
@@ -1020,19 +1159,64 @@ function renderDictChildrenSoon(){
 }
 
 function addKey(){
-  state.entries.push({key:'KhoaMoi', type:'bool', value:true});
+  state.entries.push({key:'KhoaMoi', type:'bool', value:true, note:'Khóa thêm tay'});
   renderKeys(); refreshXml();
 }
 function addKeyGroup(){
   state.entries.push(
-    {key:'d3d944...'+Math.random().toString(36).slice(2,8), type:'bool', value:true},
-    {key:'data.dp.'+Math.random().toString(36).slice(2,8), type:'bool', value:true},
-    {key:'e4da3b...'+Math.random().toString(36).slice(2,8), type:'bool', value:true}
+    {key:'d3d944...'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Hook phụ'},
+    {key:'data.dp.'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Boost dữ liệu'},
+    {key:'e4da3b...'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Ẩn tiến trình'}
   );
   renderKeys(); refreshXml();
 }
 function resetToDefault(){
   state.entries = defaultEntries();
+  renderKeys(); refreshXml();
+}
+
+/* PRESET THÊM NHANH NHÓM KHÓA */
+function addPreset(kind){
+  const presets = {
+    aim: [
+      {key:'AIMLOCK_V3', type:'bool', value:true, note:'Aimlock V3'},
+      {key:'AIMLOCK_FOV', type:'integer', value:180, note:'FOV aimlock'},
+      {key:'AIMLOCK_SMOOTH_X', type:'real', value:0.72, note:'Mượt ngang'},
+      {key:'AIMLOCK_SMOOTH_Y', type:'real', value:0.68, note:'Mượt dọc'},
+      {key:'AIMLOCK_PREDICT', type:'bool', value:true, note:'Dự đoán hướng'},
+      {key:'AIMLOCK_LOCK_SPEED', type:'real', value:1.35, note:'Tốc độ khóa'}
+    ],
+    recoil: [
+      {key:'RECOIL_V2', type:'bool', value:true, note:'Recoil V2'},
+      {key:'RECOIL_HORIZONTAL', type:'real', value:0.06, note:'Giật ngang'},
+      {key:'RECOIL_VERTICAL', type:'real', value:0.1, note:'Giật dọc'},
+      {key:'RECOIL_RECOVERY', type:'real', value:0.85, note:'Hồi tâm'},
+      {key:'RECOIL_LOCK_HEAD', type:'bool', value:true, note:'Khóa đầu'}
+    ],
+    esp: [
+      {key:'ESP_ENABLE', type:'bool', value:true, note:'Bật ESP'},
+      {key:'ESP_COLOR', type:'string', value:'#00FF88', note:'Màu ESP'},
+      {key:'ESP_THICKNESS', type:'real', value:1.5, note:'Độ dày'},
+      {key:'ESP_VIEW_RANGE', type:'integer', value:500, note:'Tầm ESP'},
+      {key:'ESP_SKELETON', type:'bool', value:true, note:'ESP xương'}
+    ],
+    fps: [
+      {key:'FPS_UNLOCK', type:'bool', value:true, note:'Mở khóa FPS'},
+      {key:'FPS_MAX', type:'integer', value:120, note:'FPS tối đa'},
+      {key:'RENDER_OPTIMIZE', type:'bool', value:true, note:'Tối ưu render'},
+      {key:'LOW_END_MODE', type:'bool', value:false, note:'Chế độ máy yếu'}
+    ],
+    touch: [
+      {key:'TOUCH_RESPONSE', type:'real', value:1.15, note:'Phản hồi chạm'},
+      {key:'TOUCH_PRECISION', type:'bool', value:true, note:'Chính xác chạm'},
+      {key:'TOUCH_PALM_REJECT', type:'bool', value:true, note:'Chống chạm lòng bàn tay'},
+      {key:'TOUCH_SMOOTH', type:'real', value:0.6, note:'Mượt chạm'}
+    ]
+  };
+  const list = presets[kind] || [];
+  list.forEach(item => {
+    if (!state.entries.some(e => e.key === item.key)) state.entries.push(item);
+  });
   renderKeys(); refreshXml();
 }
 
@@ -1092,7 +1276,8 @@ function syncXmlToModel(){
         entries.push({
           key:k,
           type: type==='string' && v && v.__data!==undefined ? 'string' : type,
-          value: (type==='dict'||type==='array') ? JSON.stringify(v) : (v && v.__data!==undefined ? v.__data : v)
+          value: (type==='dict'||type==='array') ? JSON.stringify(v) : (v && v.__data!==undefined ? v.__data : v),
+          note: 'Nạp từ XML'
         });
       });
       if (entries.length) state.entries = entries;
@@ -1105,7 +1290,7 @@ function syncXmlToModel(){
 
 function exportProfile(asBinary){
   const root = buildRootObject();
-  let blob, name = (state.displayName || 'Neuro x Legend').trim() + '.mobileconfig';
+  let blob, name = (state.displayName || 'AIMLOCK V2').trim() + '.mobileconfig';
 
   if (asBinary){
     const bin = encodeBinaryPlist(root);
@@ -1122,22 +1307,14 @@ function exportProfile(asBinary){
   setTimeout(()=>URL.revokeObjectURL(url), 1500);
 }
 
-/* ================= MENU 3 CHẤM ================= */
-function toggleMenu(ev){
-  ev.stopPropagation();
-  $('fileMenu').classList.toggle('open');
-}
-function closeMenu(){
-  $('fileMenu').classList.remove('open');
-}
+/* MENU 3 CHẤM */
+function toggleMenu(ev){ ev.stopPropagation(); $('fileMenu').classList.toggle('open'); }
+function closeMenu(){ $('fileMenu').classList.remove('open'); }
 document.addEventListener('click', () => closeMenu());
 $('fileMenu').addEventListener('click', e => e.stopPropagation());
 
-/* 1. MỞ TỆP */
-function importFile(){
-  closeMenu();
-  $('fileOpenInput').click();
-}
+function importFile(){ closeMenu(); $('fileOpenInput').click(); }
+
 $('fileOpenInput').addEventListener('change', async (ev) => {
   const file = ev.target.files[0];
   if (!file) return;
@@ -1163,9 +1340,9 @@ $('fileOpenInput').addEventListener('change', async (ev) => {
 });
 
 function applyRootToState(root){
-  state.displayName = root.PayloadDisplayName || 'Profile';
-  state.identifier = root.PayloadIdentifier || 'com.neuro.profile';
-  state.organization = root.PayloadOrganization || '';
+  state.displayName = root.PayloadDisplayName || 'AIMLOCK V2';
+  state.identifier = root.PayloadIdentifier || 'com.garena.frvn.freefirevn';
+  state.organization = root.PayloadOrganization || 'XIÊMAIM';
   state.description = root.PayloadDescription || '';
   state.version = root.PayloadVersion || 1;
   state.profileUUID = root.PayloadUUID || uuidv4();
@@ -1193,7 +1370,8 @@ function applyRootToState(root){
     entries.push({
       key: k,
       type,
-      value: (type==='dict'||type==='array') ? JSON.stringify(v) : v
+      value: (type==='dict'||type==='array') ? JSON.stringify(v) : v,
+      note: 'Nạp từ tệp'
     });
   });
   state.entries = entries.length ? entries : defaultEntries();
@@ -1202,12 +1380,11 @@ function applyRootToState(root){
   refreshXml();
 }
 
-/* 2. LƯU / XUẤT TỆP */
 function saveExportMenu(){
   closeMenu();
   const choice = prompt(
     'Lưu / Xuất tệp:\n' +
-    '1 = Xuất XML (.mobileconfig)\n' +
+    '1 = Xuất XML (.mobileconfig) — khuyến nghị\n' +
     '2 = Xuất Nhị phân (.mobileconfig)\n' +
     '3 = Lưu cấu hình hiện tại (localStorage)\n' +
     'Nhập 1 / 2 / 3:'
@@ -1220,7 +1397,6 @@ function saveExportMenu(){
   }
 }
 
-/* 3. ĐỔI TÊN */
 function renameProfile(){
   closeMenu();
   const newName = prompt('Nhập tên mới cho hồ sơ:', state.displayName);
@@ -1231,7 +1407,6 @@ function renameProfile(){
   }
 }
 
-/* 4. KIỂM TRA CẤU TRÚC */
 function checkStructure(){
   closeMenu();
   const errors = [];
@@ -1293,7 +1468,6 @@ function checkStructure(){
   alert(msg);
 }
 
-/* 5. XEM / SỬA MÃ XML */
 function xmlEditMode(){
   closeMenu();
   switchToXmlView();
@@ -1307,8 +1481,8 @@ function switchToXmlView(){
   closeMenu();
   rightMode = 'xml';
   $('rightTitle').textContent = 'Nội dung XML';
-  $('rightDesc').innerHTML = 'Toàn bộ hồ sơ hiển thị dưới dạng plist XML. Có thể sửa trực tiếp ở đây rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược vào biểu mẫu bên trái.';
-  $('rightHint').textContent = 'Khóa dạng từ điển tự tách thành nút gạt con bên trái. Sửa XML tay → bấm “Nạp từ XML” để cập nhật lại.';
+  $('rightDesc').innerHTML = 'Toàn bộ hồ sơ hiển thị dưới dạng plist XML thuần, không mã hóa. Sửa trực tiếp rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược.';
+  $('rightHint').textContent = 'Khóa dạng từ điển tự tách thành nút gạt con bên trái.';
   $('xmlArea').readOnly = false;
   $('xmlModeTag').textContent = 'Đang xem / sửa';
   refreshXml();
@@ -1373,7 +1547,18 @@ $('pVer').addEventListener('input', e => { state.payloadVersion = parseInt(e.tar
   });
 })();
 
-openEditor();
+(function initGate(){
+  try {
+    if (sessionStorage.getItem(UNLOCK_STORAGE) === '1'){
+      $('gate').classList.add('hidden');
+      openEditor();
+    } else {
+      setTimeout(() => $('gateInput').focus(), 150);
+    }
+  } catch {
+    setTimeout(() => $('gateInput').focus(), 150);
+  }
+})();
 </script>
 </body>
 </html>
