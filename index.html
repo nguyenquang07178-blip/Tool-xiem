@@ -134,7 +134,6 @@
   .preset-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .preset-bar button{font-size:11px;padding:5px 9px}
 
-  /* MENU 3 CHẤM */
   .menu-wrap{position:relative}
   .menu-btn{
     background:#141414;border:1px solid #2a2a2a;color:var(--txt);
@@ -158,7 +157,6 @@
   .menu-item .sub{margin-left:auto;font-size:10px;color:var(--dim)}
   .menu-sep{height:1px;background:#1c1c1c;margin:5px 4px}
 
-  /* GATE KHÓA */
   .gate{
     position:fixed;inset:0;z-index:200;background:#000;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -186,6 +184,23 @@
   .gate-btn:hover{background:#3a0d0d;border-color:var(--red)}
   .gate-err{color:var(--red);font-size:12px;min-height:18px}
   .gate-ok{color:var(--green);font-size:12px;min-height:18px}
+
+  .cert-panel{
+    position:fixed;inset:0;z-index:150;background:#050505;display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;
+  }
+  .cert-panel.open{display:flex}
+  .cert-panel h3{color:var(--cyan);margin:0;font-size:14px;letter-spacing:1px}
+  .cert-panel .row{display:flex;gap:8px;width:min(460px,100%)}
+  .cert-panel input{
+    flex:1;background:#0c0c0c;border:1px solid #2a2a2a;color:var(--txt);
+    border-radius:6px;padding:10px;font-size:13px;font-family:inherit;
+  }
+  .cert-panel .hint{color:var(--dim);font-size:11px;max-width:460px;text-align:center;line-height:1.5}
+  .cert-panel .pwd-box{
+    width:min(460px,100%);border:1px dashed #333;border-radius:8px;padding:10px;
+    display:flex;flex-direction:column;gap:8px;background:#080808;
+  }
 </style>
 </head>
 <body>
@@ -196,7 +211,7 @@
   <div class="gate-sub">Nhập khóa truy cập để mở trình chỉnh sửa và trình ký mobileconfig.</div>
   <div class="gate-box">
     <input id="gateInput" class="gate-input" type="password" placeholder="Nhập khóa..." autocomplete="off" spellcheck="false">
-    <button class="gate-btn" onclick="tryUnlock()">MỞ KHÓA</button>
+    <button class="gate-btn" id="gateBtn" onclick="tryUnlock()">MỞ KHÓA</button>
   </div>
   <div class="gate-err" id="gateErr"></div>
   <div class="gate-ok" id="gateOk"></div>
@@ -260,6 +275,7 @@
     </div>
 
     <div style="display:flex;gap:8px;align-items:center">
+      <button class="green" onclick="openCertPanel()">🔐 Tạo CA Android</button>
       <button class="green" onclick="exportProfile(false)">⬇ Tải XML</button>
       <button class="green" onclick="exportProfile(true)">⬇ Tải Nhị Phân</button>
 
@@ -311,7 +327,7 @@
       <div class="block">
         <div class="block-title"><span>Khối cấu hình #1 — FreeFire Config</span><span class="tag" id="keyCount">0 khóa</span></div>
         <div class="block-desc">
-          Bộ khóa Free Fire mở rộng: Aimlock / Kéo tâm / Ghim tâm / Recoil / ESP / FPS / Cảm ứng / Anti-ban / Banner.
+          Bộ khóa Free Fire mở rộng: Aimlock / Kéo tâm / Ghim tâm / Recoil / ESP / FPS / Cảm ứng / Anti-ban.
           Khóa dạng <b>từ điển</b> tự bung thành nút gạt con để chỉnh trực tiếp.
         </div>
         <div class="meta-row">
@@ -357,13 +373,18 @@ const uuidv4 = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4
 })).toUpperCase();
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 
-/* KHÓA TRUY CẬP */
-const ACCESS_KEY = 'XIEMMAKEAIM-1211-2014-9999';
+/* KHÓA TRUY CẬP — ĐA KHÓA */
+const ACCESS_KEYS = [
+  'XIEMMAKEAIM-1211-2014-9999',
+  'XIEMAIM',
+  'CRACK NO KEY',
+  '111'
+];
 const UNLOCK_STORAGE = 'xiemaim_unlocked';
 
 function tryUnlock(){
   const val = $('gateInput').value.trim();
-  if (val === ACCESS_KEY){
+  if (ACCESS_KEYS.includes(val)){
     $('gateErr').textContent = '';
     $('gateOk').textContent = '✓ Đúng khóa. Đang mở trình chỉnh sửa...';
     try { sessionStorage.setItem(UNLOCK_STORAGE, '1'); } catch {}
@@ -378,17 +399,23 @@ function tryUnlock(){
     $('gateInput').focus();
   }
 }
-$('gateInput').addEventListener('keydown', e => {
-  if (e.key === 'Enter') tryUnlock();
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = $('gateBtn') || document.querySelector('#gate button');
+  if (btn) btn.addEventListener('click', tryUnlock);
+  const inp = $('gateInput');
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') tryUnlock();
+  });
 });
+
 try {
   if (sessionStorage.getItem(UNLOCK_STORAGE) === '1') $('gate').classList.add('hidden');
 } catch {}
 
-/* BỘ KHÓA FF ĐẦY ĐỦ */
+/* BỘ KHÓA FF ĐẦY ĐỦ — ĐÃ BỎ PACK_* */
 function defaultEntries(){
   return [
-    /* Core / Anti-ban */
     {key:'VirtualDPI', type:'dict', value:'{"c20ad4d...9bff6710":true,"c51ce41...7fc2af39":true,"c9f0f89...97e236d":true}', note:'DPI ảo dạng từ điển'},
     {key:'com.dts.freefireth', type:'bool', value:true, note:'Hook gói FreeFire TH'},
     {key:'com.fx.gP0xBzZ3', type:'bool', value:true, note:'Bypass lớp phụ'},
@@ -410,7 +437,6 @@ function defaultEntries(){
     {key:'Enhance...eStability', type:'bool', value:true, note:'Tăng ổn định'},
     {key:'FreeFire...FixConfig', type:'bool', value:true, note:'Sửa lỗi cấu hình FF'},
 
-    /* AIMLOCK / KÉO TÂM / GHIM TÂM */
     {key:'AIMLOCK_V2', type:'bool', value:true, note:'Bật Aimlock V2'},
     {key:'AIMLOCK_KEY', type:'string', value:'XIÊMAIMLOCK V2', note:'Khóa Aimlock'},
     {key:'AIMLOCK_MODE', type:'string', value:'KÉO TÂM VIP', note:'Chế độ kéo tâm'},
@@ -435,7 +461,6 @@ function defaultEntries(){
     {key:'SILENT_AIM', type:'bool', value:true, note:'Aim im lặng'},
     {key:'DRAG_HEAD', type:'bool', value:true, note:'Kéo đầu'},
 
-    /* RECOIL / SÚNG */
     {key:'fixRecoil_GH2', type:'bool', value:true, note:'Sửa giật GH2'},
     {key:'IgnoreRecoil', type:'real', value:0.12, note:'Bỏ qua giật'},
     {key:'RECOIL_CONTROL', type:'bool', value:true, note:'Kiểm soát giật'},
@@ -456,7 +481,6 @@ function defaultEntries(){
     {key:'HOLD_DURATION', type:'real', value:0.085, note:'Thời gian giữ phụ'},
     {key:'SHOT_DELAY', type:'real', value:0.02, note:'Độ trễ phát bắn'},
 
-    /* ESP / ĐỒ HỌA */
     {key:'FixDropFPS', type:'array', value:'[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]', note:'Sửa tụt FPS'},
     {key:'FPS_LIMIT', type:'integer', value:90, note:'Giới hạn FPS'},
     {key:'FPS_BOOST', type:'bool', value:true, note:'Tăng FPS'},
@@ -477,7 +501,6 @@ function defaultEntries(){
     {key:'ESP_HEAD', type:'bool', value:true, note:'ESP đầu'},
     {key:'WALLHACK', type:'bool', value:false, note:'Xuyên tường'},
 
-    /* CẢM ỨNG / DPI */
     {key:'TOUCH_BOOST', type:'bool', value:true, note:'Tăng cảm ứng'},
     {key:'TOUCH_SENSITIVITY', type:'real', value:1.2, note:'Độ nhạy cảm ứng'},
     {key:'DPI_X', type:'integer', value:480, note:'DPI ngang'},
@@ -486,27 +509,73 @@ function defaultEntries(){
     {key:'ACCELERATION', type:'bool', value:false, note:'Gia tốc'},
     {key:'GYRO_ENABLE', type:'bool', value:false, note:'Con quay'},
 
-    /* BANNER / THÔNG TIN */
-    {key:'NHE TÂM_FreeFire', type:'string', value:'HỖ TRỢ KÉO TÂM VIP', note:'Ghi chú kéo tâm'},
-    {key:'PACK_NAME', type:'string', value:'XIÊMAIMLOCK V2', note:'Tên gói'},
-    {key:'PACK_AUTHOR', type:'string', value:'XIÊMAIM/byXIEM', note:'Tác giả'},
-    {key:'PACK_CONTACT', type:'string', value:'TikTok: XIÊM🎯🧩', note:'Liên hệ'},
-    {key:'PACK_NOTE', type:'string', value:'HỖ TRỢ KÉO TÂM VIP , MUA AIMLOCK IB XIÊMAIMLOCK V2', note:'Mô tả gói'},
-    {key:'PACK_KEY', type:'string', value:'XIEMMAKEAIM-1211-2014-9999', note:'Khóa gói'},
-    {key:'PACK_VERSION', type:'string', value:'7.8', note:'Phiên bản gói'}
+    {key:'NHE TÂM_FreeFire', type:'string', value:'HỖ TRỢ KÉO TÂM VIP', note:'Ghi chú kéo tâm'}
   ];
 }
 
 let state = {
-  displayName: 'AIMLOCK V2',
-  identifier: 'com.garena.frvn.freefirevn',
+  displayName: '',
+  identifier: 'com.garena.ffvn',
   organization: 'XIÊMAIM',
-  description: 'HỖ TRỢ KÉO TÂM VIP — MUA AIMLOCK IB XIÊMAIMLOCK V2',
+  description: ` 🔥XIÊM AIMLOCK🔥
+🧩CHUYÊN BÁN FILE 
+🪽AINLOCK
+⚙️DPI CONFIG
+🫆MARCO VIP
+⚡️HỖ TRỢ KÉO TÂM AN TOÀN UY TÍN 100%
+🍎 CHUYÊN ADR-IOS
+💸 CÁC BẢN TIỀN THƯỜNG SẼ BÁ
+🛡️ANTICHEAT
+MUA IB ZALO 0.9.8.7.2.6.0.1.2.2
+📌 高级付费配置 (Premium Config) – DPISyria Pro Engine
+📌 Owner / 文件主 / 所有者 / 소유자: CriperLegend 🧩
+📌 Compatibility / 兼容性 / 互換性 / 호환성: Universal (All Devices / 全设备 / 全デバイス / 전체 기기)
+📌 iOS Support / 系统支持 / 対応OS / OS 지원: All iOS Versions (所有版本 / 全バージョン / 모든 버전)
+📌 Support Game / 支持游戏 / 対応ゲーム / 지원 게임: FF / FFM (Optimized for FPS)
+📌 Level / 等级 / レベル / 등급: Pro (Max Performance Unlocked)
+📌 Type / 类型 / タイプ / 유형: Accessibility Setup & Safe
+
+🔧 SAFE CORE / 核心优化 / コア最適化 / 핵심 최적화 (Universal Tuning)
+• Pointer Clarity / 指针清晰 / ポインター明瞭 / 포인터 선명도 – Tối ưu độ nét con trỏ, không bị rung giật dù là OLED & LCD.
+• Touch Control / 触控 / タッチ制御 / 터치 제어 – Nâng cấp cảm ứng, tăng độ nhạy gấp 2-3 lần so với mặc định trên mọi mẫu máy.
+• Smooth Drag / 平滑拖动 / スムーズドラッグ / 부드러운 드래그 – Triệt tiêu hiện tượng giật tâm khi vuốt nhanh, đường kéo mượt.
+• Micro Adjust / 微调 / マイクロ調整 / 미세 조정 – Tinh chỉnh siêu nhỏ cho các thao tác bắn Oneshot.
+• Display Clean / 显示清理 / ディスプレイクリーン / 디스플레이 클린 – Filter noise, reduce shading, increase contrast to see the target clearly in all lighting conditions.
+• Touch Sampling Metadata / 触控采样元数据 / タッチサンプリングデータ / 터치 샘플링 메타데이터 – Optimize the touch scanning frequency to the maximum level that the hardware allows (120Hz - 240Hz).
+• Frame Sync / 帧同步元数据 / フレーム同期メタデータ / 프레임 동기화 메타데이터 – Accurate frame synchronize, eliminate micro-stutter when playing high graphics.
+• Thermal Balance / 热平衡 / 熱バランス / 열 균형 – Balance the temperature load, help the CPU/GPU stay cool, avoid the phenomenon of sudden pulse drop when stressed.
+• Render Stability / 渲染稳定 / レンダリング安定 / 렌더링 안정성 – Maintain stable FPS (60/90/120fps) depending on the ability of each device, without dropping frames during battle.
+
+🎁 AimShare
+👑 Owner / 文件主: XIEMAIM🪽
+📑 Thiết bị hỗ trợ: Tất cả dòng iPhone /Ipad tương thích cài cấu hình
+🎮 Hiển thị hỗ trợ: Free Fire / Free Fire MAX /Free Fire Vn
+⚙️ Phiên bản: 💸 500K
+💎 Phong cách: Light Aim • Fast Touch • Smooth Swipe
+
+🤍 LIGHT AIM FEEL
+Metadata hướng đến cảm giác rê và kéo nhẹ tay hơn, dễ kiểm soát trong thao tác thủ công.
+
+⚡ FAST SCREEN RESPONSE
+Tối ưu nhóm metadata phản hồi chạm, giảm cảm giác chậm nhịp khi vuốt liên tục.
+
+🎯 CLEAN DRAG CONTROL
+Hỗ trợ xây dựng cảm giác kéo gọn, đều tay và hạn chế thao tác giật cục.
+
+🛡️ STABLE TOUCH FEEL
+Tập trung vào độ ổn định của thao tác chạm, vuốt và kéo trong thời gian dài.
+
+⚠️ LƯU Ý
+Đây là hồ sơ cấu hình metadata và trợ năng an toàn. File không hack, không can thiệp trò chơi, không chỉnh sửa dữ liệu game và không thay thế kỹ năng. Các khóa tùy chỉnh không được iOS hoặc ứng dụng hỗ trợ sẽ bị bỏ qua. Hiệu quả cảm nhận phụ thuộc thiết bị, cài đặt độ nhạy và thói quen thao tác.
+
+Make By: XIEMAIM🪽
+⚙️ Sau khi cài đặt, nên xoá tab game voo lại lụm
+🔱HỖ TRỢ KÉO TÂM VIP — MUA AIMLOCK IB XIÊMAIMLOCK🇻🇳`,
   version: 1,
   profileUUID: uuidv4(),
   removalDisallowed: false,
   payloadName: 'FreeFire Config',
-  payloadIdentifier: 'com.garena.frvn.payload',
+  payloadIdentifier: 'com.garena.ffvn.payload',
   payloadType: 'com.apple.generic',
   payloadVersion: 1,
   entries: defaultEntries()
@@ -615,7 +684,6 @@ function runProgress(){
       const done = setTimeout(() => {
         renderTreeAfter();
         $('catLogo').style.display = 'flex';
-        /* Xuất XML thuần, không mã hóa nhị phân */
         const dl = setTimeout(() => exportProfile(false), 800);
         timers.push(dl);
       }, 300);
@@ -688,7 +756,7 @@ function buildRootObject(){
   state.entries.forEach(e => {
     if (e.key) payload[e.key] = parseEntry(e);
   });
-  return {
+  const root = {
     PayloadContent: [payload],
     PayloadDescription: state.description,
     PayloadDisplayName: state.displayName,
@@ -699,6 +767,10 @@ function buildRootObject(){
     PayloadUUID: state.profileUUID,
     PayloadVersion: state.version
   };
+  if (certBlobs.caDerBase64){
+    root.PayloadCertificate = { __data: certBlobs.caDerBase64 };
+  }
+  return root;
 }
 
 function buildXml(){
@@ -744,7 +816,7 @@ function parseXmlPlist(xmlText){
   return parseNode(rootDict);
 }
 
-/* BINARY (vẫn giữ nút tải riêng) */
+/* BINARY */
 function encodeBinaryPlist(obj){
   const objects = [];
   const refs = new Map();
@@ -1162,20 +1234,12 @@ function addKey(){
   state.entries.push({key:'KhoaMoi', type:'bool', value:true, note:'Khóa thêm tay'});
   renderKeys(); refreshXml();
 }
-function addKeyGroup(){
-  state.entries.push(
-    {key:'d3d944...'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Hook phụ'},
-    {key:'data.dp.'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Boost dữ liệu'},
-    {key:'e4da3b...'+Math.random().toString(36).slice(2,8), type:'bool', value:true, note:'Ẩn tiến trình'}
-  );
-  renderKeys(); refreshXml();
-}
+
 function resetToDefault(){
   state.entries = defaultEntries();
   renderKeys(); refreshXml();
 }
 
-/* PRESET THÊM NHANH NHÓM KHÓA */
 function addPreset(kind){
   const presets = {
     aim: [
@@ -1305,9 +1369,22 @@ function exportProfile(asBinary){
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 1500);
+
+  setTimeout(() => {
+    alert(
+      'ĐÃ TẢI XONG: ' + name + '\n\n' +
+      'HƯỚNG DẪN CÀI ĐẶT TRÊN IPHONE:\n' +
+      '1. Mở Cài đặt → Cài đặt chung\n' +
+      '2. Chọn Quản lý VPN & Thiết bị\n' +
+      '3. Chọn tệp cấu hình vừa tải\n' +
+      '4. Nhập mật khẩu màn hình khóa điện thoại\n' +
+      '5. Nhập mật khẩu cài đặt mobileconfig: XIEMAIM\n' +
+      '6. Bấm Cài đặt → nhập lại XIEMAIM → Cài đặt → Hoàn tất\n\n' +
+      'Nếu báo Chưa xác minh: vào lại VPN & Thiết bị → chọn hồ sơ → Tin cậy.'
+    );
+  }, 500);
 }
 
-/* MENU 3 CHẤM */
 function toggleMenu(ev){ ev.stopPropagation(); $('fileMenu').classList.toggle('open'); }
 function closeMenu(){ $('fileMenu').classList.remove('open'); }
 document.addEventListener('click', () => closeMenu());
@@ -1559,6 +1636,180 @@ $('pVer').addEventListener('input', e => { state.payloadVersion = parseInt(e.tar
     setTimeout(() => $('gateInput').focus(), 150);
   }
 })();
+
+/* TẠO CHỨNG CHỈ CA CHO ANDROID (X.509) — CÀI CẦN MẬT KHẨU XIEMAIM */
+let certBlobs = { caPem: null, caDer: null, keyPem: null, caDerBase64: '' };
+
+function openCertPanel(){
+  let p = document.getElementById('certPanel');
+  if (!p){
+    p = document.createElement('div');
+    p.id = 'certPanel';
+    p.className = 'cert-panel';
+    p.innerHTML = `
+      <h3>🔐 CHỨNG CHỈ CA CHO ANDROID</h3>
+      <div class="row">
+        <input id="certCommonName" placeholder="Common Name" value="XIEMAIM CA">
+      </div>
+      <div class="row">
+        <input id="certOrg" placeholder="Organization" value="XIEMAIM">
+      </div>
+      <div class="row">
+        <input id="certDays" type="number" placeholder="Số ngày hiệu lực" value="3650">
+      </div>
+      <div class="pwd-box">
+        <div style="font-size:11px;color:var(--yellow);letter-spacing:.5px">MẬT KHẨU CÀI ĐẶT CHỨNG CHỈ</div>
+        <div class="row">
+          <input id="certInstallPwd" type="password" placeholder="Nhập mật khẩu cài đặt (XIEMAIM)" autocomplete="off">
+          <button class="green" onclick="verifyCertPwd()">✓ Xác minh</button>
+        </div>
+        <div class="hint" id="certPwdHint" style="text-align:left">Nhập mật khẩu cài đặt chứng chỉ để mở khóa nút sinh &amp; tải.</div>
+      </div>
+      <div class="row">
+        <button class="green" id="btnGenCa" onclick="generateCACert()" disabled>⚙ Sinh CA Certificate</button>
+        <button onclick="closeCertPanel()">✕ Đóng</button>
+      </div>
+      <div class="hint" id="certHint">
+        Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate → chọn file .crt/.pem → nhập PIN.
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="green" id="btnDlPem" onclick="downloadCert('caPem')" disabled>⬇ Tải CA (.pem)</button>
+        <button class="green" id="btnDlDer" onclick="downloadCert('caDer')" disabled>⬇ Tải CA (.crt / DER)</button>
+        <button class="green" id="btnDlKey" onclick="downloadCert('keyPem')" disabled>⬇ Tải Private Key</button>
+      </div>
+    `;
+    document.body.appendChild(p);
+  }
+  p.classList.add('open');
+  const inp = document.getElementById('certInstallPwd');
+  if (inp) setTimeout(() => inp.focus(), 100);
+}
+
+function closeCertPanel(){
+  const p = document.getElementById('certPanel');
+  if (p) p.classList.remove('open');
+}
+
+const CERT_INSTALL_KEY = 'XIEMAIM';
+let certUnlocked = false;
+
+function verifyCertPwd(){
+  const val = (document.getElementById('certInstallPwd').value || '').trim();
+  const hint = document.getElementById('certPwdHint');
+  if (val === CERT_INSTALL_KEY){
+    certUnlocked = true;
+    hint.style.color = 'var(--green)';
+    hint.textContent = '✓ Đúng mật khẩu. Đã mở khóa sinh & tải chứng chỉ.';
+    document.getElementById('btnGenCa').disabled = false;
+    if (certBlobs.caPem){
+      document.getElementById('btnDlPem').disabled = false;
+      document.getElementById('btnDlDer').disabled = false;
+      document.getElementById('btnDlKey').disabled = false;
+    }
+  } else {
+    certUnlocked = false;
+    hint.style.color = 'var(--red)';
+    hint.textContent = '✕ Sai mật khẩu cài đặt. Thử lại (mật khẩu: XIEMAIM).';
+    document.getElementById('btnGenCa').disabled = true;
+    document.getElementById('btnDlPem').disabled = true;
+    document.getElementById('btnDlDer').disabled = true;
+    document.getElementById('btnDlKey').disabled = true;
+  }
+}
+
+function generateCACert(){
+  const hint = document.getElementById('certHint');
+  if (!certUnlocked){
+    hint.textContent = '✕ Cần nhập đúng mật khẩu cài đặt XIEMAIM trước khi sinh.';
+    return;
+  }
+  if (typeof forge === 'undefined'){
+    hint.textContent = '✕ Thiếu thư viện forge. Thêm thẻ script node-forge trước </body>.';
+    return;
+  }
+  hint.textContent = 'Đang sinh khóa RSA 2048 + ký X.509 CA...';
+  setTimeout(() => {
+    try {
+      const cn = (document.getElementById('certCommonName').value || 'XIEMAIM CA').trim();
+      const org = (document.getElementById('certOrg').value || 'XIEMAIM').trim();
+      const days = parseInt(document.getElementById('certDays').value, 10) || 3650;
+
+      const keys = forge.pki.rsa.generateKeyPair(2048);
+      const cert = forge.pki.createCertificate();
+      cert.publicKey = keys.publicKey;
+      cert.serialNumber = '01' + Date.now().toString(16).padStart(12, '0');
+      cert.validity.notBefore = new Date();
+      cert.validity.notAfter = new Date(Date.now() + days * 86400000);
+
+      const attrs = [
+        { name: 'commonName', value: cn },
+        { name: 'organizationName', value: org },
+        { name: 'organizationalUnitName', value: 'XIEMAIM' },
+        { name: 'countryName', value: 'VN' }
+      ];
+      cert.setSubject(attrs);
+      cert.setIssuer(attrs);
+      cert.setExtensions([
+        { name: 'basicConstraints', cA: true, pathLenConstraint: 0, critical: true },
+        { name: 'keyUsage', keyCertSign: true, cRLSign: true, digitalSignature: true, critical: true },
+        { name: 'subjectKeyIdentifier' }
+      ]);
+      cert.sign(keys.privateKey, forge.md.sha256.create());
+
+      const pemCert = forge.pki.certificateToPem(cert);
+      const derCert = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
+      const pemKey  = forge.pki.privateKeyToPem(keys.privateKey);
+
+      certBlobs.caPem  = new Blob([pemCert], { type: 'application/x-x509-ca-cert' });
+      certBlobs.caDer  = new Blob([derToBytes(derCert)], { type: 'application/x-x509-ca-cert' });
+      certBlobs.keyPem = new Blob([pemKey], { type: 'application/x-pem-file' });
+      certBlobs.caDerBase64 = btoa(derCert);
+
+      document.getElementById('btnDlPem').disabled = false;
+      document.getElementById('btnDlDer').disabled = false;
+      document.getElementById('btnDlKey').disabled = false;
+
+      hint.textContent = `✓ Đã sinh CA: CN=${cn}, hiệu lực ${days} ngày. Tệp .mobileconfig sẽ nhúng chứng chỉ khi ký.`;
+    } catch (e) {
+      hint.textContent = '✕ Lỗi: ' + e.message;
+    }
+  }, 30);
+}
+
+function derToBytes(binStr){
+  const out = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) out[i] = binStr.charCodeAt(i) & 0xff;
+  return out;
+}
+
+function downloadCert(kind){
+  if (!certUnlocked){ alert('Nhập mật khẩu cài đặt XIEMAIM trước.'); return; }
+  const blob = certBlobs[kind];
+  if (!blob){ alert('Chưa sinh chứng chỉ. Bấm Sinh CA Certificate trước.'); return; }
+  const cn = (document.getElementById('certCommonName').value || 'XIEMAIM-CA').replace(/\s+/g,'_');
+  const ext = kind === 'caPem' ? '.pem' : kind === 'caDer' ? '.crt' : '.key';
+  const name = cn + ext;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  setTimeout(() => {
+    alert(
+      'ĐÃ TẢI: ' + name + '\n\n' +
+      'HƯỚNG DẪN CÀI CHỨNG CHỈ CA TRÊN ANDROID:\n' +
+      '1. Mở Cài đặt (Settings) → Bảo mật (Security)\n' +
+      '2. Chọn Mã hóa & thông tin xác thực\n' +
+      '3. Chọn Cài đặt chứng chỉ → Chứng chỉ CA\n' +
+      '4. Chọn tệp .crt / .pem vừa tải\n' +
+      '5. Nhập mật khẩu cài đặt chứng chỉ: XIEMAIM\n' +
+      '6. Xác nhận → kiểm tra ở Chứng chỉ tin cậy → Người dùng\n\n' +
+      'Lưu ý: Android yêu cầu khóa màn hình/PIN để cài CA.'
+    );
+  }, 500);
+}
 </script>
+<script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
 </body>
 </html>
