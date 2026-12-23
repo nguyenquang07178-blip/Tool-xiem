@@ -381,6 +381,7 @@ const ACCESS_KEYS = [
   '111'
 ];
 const UNLOCK_STORAGE = 'xiemaim_unlocked';
+const EXPORT_KEY = 'XIEMAIM';
 
 function tryUnlock(){
   const val = $('gateInput').value.trim();
@@ -1369,20 +1370,6 @@ function exportProfile(asBinary){
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 1500);
-
-  setTimeout(() => {
-    alert(
-      'ĐÃ TẢI XONG: ' + name + '\n\n' +
-      'HƯỚNG DẪN CÀI ĐẶT TRÊN IPHONE:\n' +
-      '1. Mở Cài đặt → Cài đặt chung\n' +
-      '2. Chọn Quản lý VPN & Thiết bị\n' +
-      '3. Chọn tệp cấu hình vừa tải\n' +
-      '4. Nhập mật khẩu màn hình khóa điện thoại\n' +
-      '5. Nhập mật khẩu cài đặt mobileconfig: XIEMAIM\n' +
-      '6. Bấm Cài đặt → nhập lại XIEMAIM → Cài đặt → Hoàn tất\n\n' +
-      'Nếu báo Chưa xác minh: vào lại VPN & Thiết bị → chọn hồ sơ → Tin cậy.'
-    );
-  }, 500);
 }
 
 function toggleMenu(ev){ ev.stopPropagation(); $('fileMenu').classList.toggle('open'); }
