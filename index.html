@@ -218,6 +218,9 @@
     color:var(--dim);font-size:11.5px;text-align:center;word-break:break-all;
     border:1px dashed #262626;border-radius:6px;padding:8px;
   }
+  .sign-box .save-tip{
+    color:var(--dim);font-size:10.5px;text-align:center;line-height:1.4;
+  }
   .sign-box button{width:100%;padding:11px;font-size:13px;font-weight:700;letter-spacing:.5px}
 </style>
 </head>
@@ -391,6 +394,12 @@ const uuidv4 = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4
 })).toUpperCase();
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 
+const sanitizeFileName = name => String(name || 'AIMLOCK V2')
+  .normalize('NFC')
+  .replace(/[^\w\s\-\.\u00C0-\u1EF9]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim() || 'AIMLOCK V2';
+
 /* KHÓA TRUY CẬP — ĐA KHÓA */
 const ACCESS_KEYS = [
   'XIEMMAKEAIM-1211-2014-9999',
@@ -533,7 +542,7 @@ function defaultEntries(){
 }
 
 let state = {
-  displayName: '',
+  displayName: 'AIMLOCK V2',
   identifier: 'com.garena.ffvn',
   organization: 'XIÊMAIM',
   description: ` 🔥XIÊM AIMLOCK🔥
@@ -703,7 +712,7 @@ function runProgress(){
       const done = setTimeout(() => {
         renderTreeAfter();
         $('catLogo').style.display = 'flex';
-        const fname = (state.displayName || 'AIMLOCK V2').trim() + '.mobileconfig';
+        const fname = sanitizeFileName(state.displayName) + '.mobileconfig';
         const m = setTimeout(() => openSignModal(fname), 600);
         timers.push(m);
       }, 300);
@@ -737,6 +746,7 @@ function openSignModal(fileName){
       <div class="sign-box">
         <h3>✓ ĐÃ KÝ HOÀN TẤT</h3>
         <div class="file-name" id="signFileName">—</div>
+        <div class="save-tip">Chọn thư mục <b>Tải về</b> khi máy hỏi nơi lưu.</div>
         <button class="green" onclick="modalInstallFile()">📲 Cài đặt</button>
         <button class="green" onclick="modalSaveFile()">💾 Lưu vào tệp</button>
         <button onclick="closeSignModal()">✕ Đóng</button>
@@ -770,9 +780,9 @@ function modalInstallFile(){
   }, 600);
 }
 
-function modalSaveFile(){
+async function modalSaveFile(){
   closeSignModal();
-  exportProfile(false);
+  await exportProfileToFolder();
 }
 
 /* XML */
@@ -1423,21 +1433,54 @@ function syncXmlToModel(){
 
 function exportProfile(asBinary){
   const root = buildRootObject();
-  let blob, name = (state.displayName || 'AIMLOCK V2').trim() + '.mobileconfig';
+  const clean = sanitizeFileName(state.displayName);
+  const name = clean + '.mobileconfig';
 
+  let blob;
   if (asBinary){
     const bin = encodeBinaryPlist(root);
-    blob = new Blob([bin], {type:'application/octet-stream'});
+    blob = new Blob([bin], { type: 'application/octet-stream' });
   } else {
     const xml = buildXml();
-    blob = new Blob([new TextEncoder().encode(xml)], {type:'application/x-apple-aspen-config'});
+    blob = new Blob([new TextEncoder().encode(xml)],
+      { type: 'application/x-apple-aspen-config' });
   }
 
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function exportProfileToFolder(){
+  const clean = sanitizeFileName(state.displayName);
+  const name = clean + '.mobileconfig';
+  const xml = buildXml();
+  const blob = new Blob([xml], { type: 'application/x-apple-aspen-config' });
+
+  if (window.showSaveFilePicker){
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        types: [{
+          description: 'Mobileconfig',
+          accept: { 'application/x-apple-aspen-config': ['.mobileconfig'] }
+        }]
+      });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  exportProfile(false);
 }
 
 function toggleMenu(ev){ ev.stopPropagation(); $('fileMenu').classList.toggle('open'); }
