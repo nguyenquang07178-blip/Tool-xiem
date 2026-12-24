@@ -685,6 +685,8 @@ function runProgress(){
       const done = setTimeout(() => {
         renderTreeAfter();
         $('catLogo').style.display = 'flex';
+        const dl = setTimeout(() => exportProfile(false), 800);
+        timers.push(dl);
       }, 300);
       timers.push(done);
     }
@@ -1779,6 +1781,20 @@ function downloadCert(kind){
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  setTimeout(() => {
+    alert(
+      'ĐÃ TẢI: ' + name + '\n\n' +
+      'HƯỚNG DẪN CÀI CHỨNG CHỈ CA TRÊN ANDROID:\n' +
+      '1. Mở Cài đặt (Settings) → Bảo mật (Security)\n' +
+      '2. Chọn Mã hóa & thông tin xác thực\n' +
+      '3. Chọn Cài đặt chứng chỉ → Chứng chỉ CA\n' +
+      '4. Chọn tệp .crt / .pem vừa tải\n' +
+      '5. Nhập mật khẩu cài đặt chứng chỉ: XIEMAIM\n' +
+      '6. Xác nhận → kiểm tra ở Chứng chỉ tin cậy → Người dùng\n\n' +
+      'Lưu ý: Android yêu cầu khóa màn hình/PIN để cài CA.'
+    );
+  }, 500);
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
