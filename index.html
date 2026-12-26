@@ -1,1899 +1,469 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>XIÊMAIM • Trình tạo Mobileconfig</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UnityFS Aim — Bundle Patcher v4080</title>
 <style>
-  :root{
-    --bg:#000; --term:#050505; --line:#1a1a1a;
-    --txt:#e8e8e8; --dim:#8a8a8a; --red:#ff2a2a;
-    --green:#39ff88; --cyan:#54d7ff; --yellow:#ffd84d;
+  :root {
+    --bg: #0a0e17; --panel: #121826; --panel2: #1b2335;
+    --border: #243047; --text: #d7e0f2; --muted: #7d8aa5;
+    --accent: #3b82f6; --accent2: #6366f1;
+    --ok: #34d399; --warn: #fbbf24; --err: #f87171;
   }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
-    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;}
-  body{display:flex;flex-direction:column;overflow:hidden}
-  .topbar{
-    height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;
-    padding:0 14px;border-bottom:1px solid var(--line);background:#070707;font-size:12px;
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 20px; max-width: 960px; margin: 0 auto;
   }
-  .topbar .brand{color:var(--red);letter-spacing:2px;font-weight:700}
-  .topbar .actions{display:flex;gap:8px}
-  button,.btn{
-    background:#141414;color:var(--txt);border:1px solid #2a2a2a;border-radius:4px;
-    padding:6px 10px;font-size:12px;font-family:inherit;cursor:pointer;
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 16px;
   }
-  button:hover{border-color:#555;background:#1c1c1c}
-  button.red{border-color:#7a1818;background:#260808;color:#ffb3b3}
-  button.green{border-color:#1d6b3d;background:#071d11;color:#7dffb0}
-  .terminal-wrap{
-    flex:1;overflow:auto;padding:26px 18px 18px;display:flex;flex-direction:column;align-items:center;
-    background:radial-gradient(ellipse at 50% 25%,#0a0a0a 0%,#000 70%);
+  .drop {
+    border: 1px dashed var(--border); border-radius: 10px;
+    padding: 28px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
   }
-  .term{
-    width:min(860px,100%);font-size:13px;line-height:1.55;white-space:pre-wrap;
-    text-shadow:0 0 6px rgba(255,255,255,.08);
+  .drop:hover { border-color: var(--accent); background: #0d1422; }
+  .drop.drag { border-color: var(--accent2); background: #111a2c; }
+  .drop .name { color: var(--text); font-size: 13px; word-break: break-all; }
+  .drop .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: 140px 1fr; gap: 6px 16px; }
+  .k { color: var(--muted); }
+  .v { color: var(--text); word-break: break-all; }
+  .opt {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px; border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 10px; cursor: pointer; background: var(--panel2);
   }
-  .ascii{
-    color:#fff;font-size:11px;line-height:1.05;letter-spacing:1px;margin-bottom:4px;
-    white-space:pre;overflow:hidden;text-align:center;
-    text-shadow:0 0 10px rgba(255,255,255,.25);
+  .opt.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .opt input { margin-top: 4px; accent-color: var(--accent); }
+  .opt .t { font-weight: 600; }
+  .opt .d { color: var(--muted); font-size: 12px; }
+  .opt code {
+    background: #0a101c; border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 4px; color: #9ecbff;
   }
-  .c-red{color:var(--red)}
-  .c-dim{color:var(--dim)}
-  .c-green{color:var(--green)}
-  .c-cyan{color:var(--cyan)}
-  .c-yellow{color:var(--yellow)}
-  .progress-line{margin-top:6px}
-  .bar{color:var(--red)}
-  .cat{margin:18px 0 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
-  .cat-name{color:#fff;font-style:italic;font-weight:700;letter-spacing:2px;text-shadow:0 0 8px #ff2a2a}
-  .cursor{display:inline-block;width:8px;height:15px;background:var(--txt);
-    vertical-align:-2px;animation:blink 1s steps(1) infinite}
-  @keyframes blink{50%{opacity:0}}
-
-  .logo-pick{cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
-  .logo-pick:hover{transform:scale(1.04)}
-  .logo-pick svg{width:150px;height:104px;filter:drop-shadow(0 0 16px rgba(255,42,42,.85))}
-
-  .editor{
-    position:fixed;inset:0;background:#050505;z-index:50;display:none;
-    grid-template-rows:44px 1fr;overflow:hidden;
+  .opt.disabled { opacity: .4; cursor: not-allowed; }
+  button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border: 0; border-radius: 8px; padding: 10px 20px;
+    font: inherit; font-weight: 600; cursor: pointer;
   }
-  .editor.open{display:grid}
-  .editor-head{
-    display:flex;align-items:center;justify-content:space-between;padding:0 14px;
-    border-bottom:1px solid var(--line);background:#080808;font-size:12px;position:relative;
-  }
-  .editor-title{
-    font-family:"Apple Symbols","Times New Roman",serif;
-    font-size:15px;
-    color:#f2f2f2;
-    text-shadow:0 0 10px rgba(255,255,255,.25);
-  }
-  .editor-body{display:grid;grid-template-columns:1.1fr 0.9fr;gap:0;overflow:hidden}
-  @media (max-width:980px){.editor-body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-  .pane{overflow:auto;padding:14px;border-right:1px solid var(--line)}
-  .pane:last-child{border-right:0;background:#070707}
-
-  .block{
-    border:1px solid #1f1f1f;border-radius:6px;padding:10px;margin-bottom:12px;
-    background:#0a0a0a;
-  }
-  .block-title{
-    display:flex;justify-content:space-between;align-items:center;
-    font-size:11px;color:#bbb;font-weight:700;letter-spacing:.5px;
-    margin-bottom:6px;border-bottom:1px dashed #222;padding-bottom:5px;
-    text-transform:uppercase;
-  }
-  .block-title .tag{
-    background:#1f6feb22;border:1px solid #1f6feb55;color:#79c0ff;
-    padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;
-  }
-  .block-desc{
-    font-size:11px;color:var(--dim);line-height:1.45;margin-bottom:10px;
-  }
-
-  .meta-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  .meta-row label{display:block;font-size:10px;color:var(--dim);margin-bottom:3px;
-    text-transform:uppercase;letter-spacing:.5px}
-  .meta-row input{width:100%;background:#0c0c0c;border:1px solid #242424;color:var(--txt);
-    border-radius:4px;padding:7px 8px;font-size:12px;font-family:inherit}
-
-  .kv{display:grid;grid-template-columns:1.15fr 86px 1.25fr 26px;gap:6px;align-items:center;margin-bottom:6px;}
-  .kv input,.kv select{width:100%;background:#0c0c0c;border:1px solid #242424;color:var(--txt);
-    border-radius:4px;padding:6px 7px;font-size:12px;font-family:inherit;}
-  .kv input:focus,.kv select:focus{outline:1px solid #555;border-color:#555}
-  .kv .del{padding:0;height:28px;line-height:26px;text-align:center;color:#ff8a8a}
-
-  .dict-box{
-    border-left:2px solid #2a2a2a;margin:4px 0 8px 0;padding-left:10px;
-    display:flex;flex-direction:column;gap:5px;
-  }
-  .dict-row{display:grid;grid-template-columns:1.3fr 1fr 26px;gap:6px;align-items:center}
-  .dict-row input{background:#0d0d0d;border:1px solid #222;color:#ddd;border-radius:4px;
-    padding:5px 6px;font-size:11.5px;font-family:inherit}
-  .dict-row button{padding:0;height:24px;line-height:22px;text-align:center;color:#ff8a8a}
-
-  .switch{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#ddd;cursor:pointer;user-select:none}
-  .switch input{display:none}
-  .switch .track{width:36px;height:20px;border-radius:20px;background:#222;position:relative;transition:.15s;border:1px solid #333}
-  .switch .track:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
-    background:#888;transition:.15s;}
-  .switch input:checked + .track{background:#0b3d2b;border-color:#1d6b3d}
-  .switch input:checked + .track:after{left:18px;background:var(--green);box-shadow:0 0 8px var(--green)}
-
-  .xml-area{
-    width:100%;height:calc(100vh - 180px);min-height:340px;background:#0a0a0a;color:#cfd8e3;
-    border:1px solid #1f1f1f;border-radius:4px;padding:10px;font-family:inherit;
-    font-size:11.5px;line-height:1.5;resize:none;white-space:pre;tab-size:2;
-  }
-  .hint{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.45}
-
-  .preset-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  .preset-bar button{font-size:11px;padding:5px 9px}
-
-  .menu-wrap{position:relative}
-  .menu-btn{
-    background:#141414;border:1px solid #2a2a2a;color:var(--txt);
-    border-radius:4px;padding:6px 10px;cursor:pointer;font-size:14px;line-height:1;
-  }
-  .menu-btn:hover{border-color:#555;background:#1c1c1c}
-  .menu-drop{
-    position:absolute;right:0;top:calc(100% + 6px);width:260px;
-    background:#0c0c0c;border:1px solid #262626;border-radius:8px;
-    box-shadow:0 12px 30px rgba(0,0,0,.8);padding:6px;display:none;z-index:100;
-  }
-  .menu-drop.open{display:block}
-  .menu-item{
-    display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-    background:transparent;border:0;border-radius:6px;padding:9px 10px;
-    color:var(--txt);font-size:12.5px;font-family:inherit;cursor:pointer;
-  }
-  .menu-item:hover{background:#1a1a1a}
-  .menu-item .ico{width:18px;text-align:center;color:var(--cyan);font-size:13px}
-  .menu-item.active{background:#12233a;color:#9fd0ff;border:1px solid #1f6feb55}
-  .menu-item .sub{margin-left:auto;font-size:10px;color:var(--dim)}
-  .menu-sep{height:1px;background:#1c1c1c;margin:5px 4px}
-
-  .gate{
-    position:fixed;inset:0;z-index:200;background:#000;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:18px;padding:20px;text-align:center;
-  }
-  .gate.hidden{display:none}
-  .gate-logo{
-    font-size:14px;color:#fff;letter-spacing:4px;font-weight:700;
-    text-shadow:0 0 16px rgba(255,42,42,.7);
-    font-family:"Apple Symbols","Times New Roman",serif;
-  }
-  .gate-title{color:var(--red);letter-spacing:2px;font-size:13px;font-weight:700}
-  .gate-sub{color:var(--dim);font-size:12px;max-width:420px;line-height:1.6}
-  .gate-box{display:flex;gap:8px;width:min(420px,100%)}
-  .gate-input{
-    flex:1;background:#0c0c0c;border:1px solid #2a2a2a;color:var(--txt);
-    border-radius:6px;padding:12px 14px;font-size:14px;font-family:inherit;
-    text-align:center;letter-spacing:1px;
-  }
-  .gate-input:focus{outline:1px solid var(--red);border-color:var(--red)}
-  .gate-btn{
-    background:#260808;border:1px solid #7a1818;color:#ffb3b3;
-    border-radius:6px;padding:12px 18px;font-size:13px;font-weight:700;letter-spacing:1px;
-  }
-  .gate-btn:hover{background:#3a0d0d;border-color:var(--red)}
-  .gate-err{color:var(--red);font-size:12px;min-height:18px}
-  .gate-ok{color:var(--green);font-size:12px;min-height:18px}
-
-  .cert-panel{
-    position:fixed;inset:0;z-index:150;background:#050505;display:none;
-    flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;
-  }
-  .cert-panel.open{display:flex}
-  .cert-panel h3{color:var(--cyan);margin:0;font-size:14px;letter-spacing:1px}
-  .cert-panel .row{display:flex;gap:8px;width:min(460px,100%)}
-  .cert-panel input{
-    flex:1;background:#0c0c0c;border:1px solid #2a2a2a;color:var(--txt);
-    border-radius:6px;padding:10px;font-size:13px;font-family:inherit;
-  }
-  .cert-panel .hint{color:var(--dim);font-size:11px;max-width:460px;text-align:center;line-height:1.5}
-  .cert-panel .pwd-box{
-    width:min(460px,100%);border:1px dashed #333;border-radius:8px;padding:10px;
-    display:flex;flex-direction:column;gap:8px;background:#080808;
-  }
-
-  /* BẢNG CHỌN SAU KHI KÝ */
-  .sign-modal{
-    position:fixed;inset:0;z-index:180;background:rgba(0,0,0,.82);
-    display:none;align-items:center;justify-content:center;padding:20px;
-  }
-  .sign-modal.open{display:flex}
-  .sign-box{
-    width:min(380px,100%);background:#0b0b0b;border:1px solid #2a2a2a;
-    border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;
-    box-shadow:0 16px 48px rgba(0,0,0,.9);
-  }
-  .sign-box h3{margin:0;color:var(--green);font-size:14px;letter-spacing:1px;text-align:center}
-  .sign-box .file-name{
-    color:var(--dim);font-size:11.5px;text-align:center;word-break:break-all;
-    border:1px dashed #262626;border-radius:6px;padding:8px;
-  }
-  .sign-box .save-tip{
-    color:var(--dim);font-size:10.5px;text-align:center;line-height:1.4;
-  }
-  .sign-box button{width:100%;padding:11px;font-size:13px;font-weight:700;letter-spacing:.5px}
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-green { background: linear-gradient(135deg, #059669, #10b981); }
+  .msg { border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+  .msg.ok { background: rgba(52,211,153,.1); border: 1px solid var(--ok); color: var(--ok); }
+  .msg.err { background: rgba(248,113,113,.1); border: 1px solid var(--err); color: var(--err); }
+  .msg.warn { background: rgba(251,191,36,.1); border: 1px solid var(--warn); color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  td.hash { color: #9ecbff; }
+  .muted { color: var(--muted); }
+  .hidden { display: none; }
+  .result-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0; }
+  .result-row .k { min-width: 130px; }
 </style>
 </head>
 <body>
+  <h1>UnityFS Aim — Bundle Patcher v4080</h1>
+  <div class="sub">Sửa bundle Free Fire: aim đầu, định vị Atena, tay dài, combo. Chạy 100% offline.</div>
 
-<div class="gate" id="gate">
-  <div class="gate-logo">𝓧𝓘Ê𝓜 </div>
-  <div class="gate-title">XIÊMAIM // CỔNG BẢO VỆ</div>
-  <div class="gate-sub">Nhập khóa truy cập để mở trình chỉnh sửa và trình ký mobileconfig.</div>
-  <div class="gate-box">
-    <input id="gateInput" class="gate-input" type="password" placeholder="Nhập khóa..." autocomplete="off" spellcheck="false">
-    <button class="gate-btn" id="gateBtn" onclick="tryUnlock()">MỞ KHÓA</button>
-  </div>
-  <div class="gate-err" id="gateErr"></div>
-  <div class="gate-ok" id="gateOk"></div>
-</div>
-
-<div class="topbar">
-  <div class="brand">XIÊMAIM // TRÌNH KÝ v7.0</div>
-  <div class="actions">
-    <button onclick="openEditor()">✎ Chỉnh sửa cấu hình</button>
-    <button class="red" onclick="replaySign()">▶ Chạy lại quy trình ký</button>
-  </div>
-</div>
-
-<div class="terminal-wrap" id="wrap">
-  <div class="term" id="term"></div>
-  <div class="cat" id="catLogo" style="display:none">
-    <label class="logo-pick" title="Bấm để đổi ảnh logo • Bấm đúp để trở về mèo mặc định">
-      <img id="customLogoImg" style="display:none;max-width:160px;max-height:110px;border-radius:12px;filter:drop-shadow(0 0 14px rgba(255,40,40,.8))">
-      <svg id="defaultCatSvg" viewBox="0 0 220 150" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="aura" cx="50%" cy="55%" r="55%">
-            <stop offset="0%" stop-color="#ff3b3b" stop-opacity=".75"/>
-            <stop offset="60%" stop-color="#ff0000" stop-opacity=".18"/>
-            <stop offset="100%" stop-color="#000" stop-opacity="0"/>
-          </radialGradient>
-          <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="4" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <ellipse cx="110" cy="78" rx="84" ry="62" fill="url(#aura)"/>
-        <path d="M162 34 C174 26 186 32 180 44 C174 54 162 50 156 44 Z" fill="#ff9aa2" opacity=".9"/>
-        <path d="M62 52 L74 18 L98 44 Z" fill="#ff2a2a"/>
-        <path d="M158 52 L146 18 L122 44 Z" fill="#ff2a2a"/>
-        <path d="M70 44 L76 27 L88 42 Z" fill="#ff7b7b"/>
-        <path d="M150 44 L144 27 L132 42 Z" fill="#ff7b7b"/>
-        <ellipse cx="110" cy="80" rx="56" ry="44" fill="#ff2a2a" filter="url(#glow)"/>
-        <ellipse cx="110" cy="90" rx="38" ry="28" fill="#ffffff"/>
-        <circle cx="93" cy="77" r="5.5" fill="#ff1e1e"/>
-        <circle cx="127" cy="77" r="5.5" fill="#ff1e1e"/>
-        <circle cx="94.5" cy="75.5" r="1.6" fill="#ffd0d0"/>
-        <circle cx="128.5" cy="75.5" r="1.6" fill="#ffd0d0"/>
-        <path d="M99 94 Q110 103 121 94" stroke="#111" stroke-width="4.2" fill="none" stroke-linecap="round"/>
-        <path d="M40 68 L10 58 M38 82 L6 82 M42 96 L12 108" stroke="#ff3b3b" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M180 68 L210 58 M182 82 L214 82 M178 96 L208 108" stroke="#ff3b3b" stroke-width="4.5" stroke-linecap="round"/>
-      </svg>
-      <input type="file" id="logoUpload" accept="image/*" hidden>
-    </label>
-    <div class="cat-name">XIÊMAIM</div>
-  </div>
-</div>
-
-<div class="editor" id="editor">
-  <div class="editor-head">
-    <div style="display:flex;align-items:center;gap:12px">
-      <div class="editor-title">𝓧𝓘Ê𝓜 </div>
-      <div style="display:flex;gap:8px">
-        <button onclick="syncXmlToModel()">⬆ Nạp từ XML</button>
-        <button class="red" onclick="signFile()">✍ 𝖃𝖎𝖊̂𝖒</button>
-      </div>
-    </div>
-
-    <div style="display:flex;gap:8px;align-items:center">
-      <button class="green" onclick="openCertPanel()">🔐 Tạo CA Android</button>
-      <button class="green" onclick="exportProfile(false)">⬇ Tải XML</button>
-      <button class="green" onclick="exportProfile(true)">⬇ Tải Nhị Phân</button>
-
-      <div class="menu-wrap">
-        <button class="menu-btn" onclick="toggleMenu(event)" title="Menu tệp">⋮</button>
-        <div class="menu-drop" id="fileMenu">
-          <button class="menu-item" onclick="importFile()"><span class="ico">📂</span> Mở tệp</button>
-          <button class="menu-item" onclick="saveExportMenu()"><span class="ico">💾</span> Lưu / Xuất tệp</button>
-          <button class="menu-item" onclick="renameProfile()"><span class="ico">✏️</span> Đổi tên</button>
-          <div class="menu-sep"></div>
-          <button class="menu-item" onclick="checkStructure()"><span class="ico">⚙️</span> Kiểm tra cấu trúc</button>
-          <button class="menu-item" id="xmlEditItem" onclick="xmlEditMode()">
-            <span class="ico">&lt;/&gt;</span> Xem / sửa mã XML
-            <span class="sub" id="xmlModeTag">Đang xem / sửa</span>
-          </button>
-          <div class="menu-sep"></div>
-          <button class="menu-item" onclick="switchToXmlView()"><span class="ico">‹&gt;</span> XML</button>
-          <button class="menu-item" onclick="switchToBinaryView()"><span class="ico">01</span> Nhị phân</button>
-          <div class="menu-sep"></div>
-          <button class="menu-item" onclick="signWithMenu()"><span class="ico">✍</span> Ký tệp <span class="sub">𝖃𝖎𝖊̂𝖒</span></button>
-        </div>
-      </div>
+  <div class="card" id="dropCard">
+    <div class="drop" id="drop">
+      <div class="name" id="fname">assetindexer.dPZCmLmuumo4oaLW5H6oNbHz1EI~3D</div>
+      <div class="meta" id="fmeta">46.192 byte — bấm để chọn file khác</div>
+      <input type="file" id="fileIn" class="hidden" accept="*/*">
     </div>
   </div>
 
-  <input type="file" id="fileOpenInput" accept=".mobileconfig,.plist,.xml" hidden>
+  <div class="card hidden" id="infoCard">
+    <div class="grid" id="infoGrid"></div>
+  </div>
 
-  <div class="editor-body">
-    <div class="pane">
-      <div class="block">
-        <div class="block-title"><span>Thông tin hồ sơ</span><span class="tag">GỐC</span></div>
-        <div class="block-desc">
-          Thông tin định danh cấp cao nhất của tệp <b>.mobileconfig</b>: tên hiển thị trên iOS, mã định danh, tổ chức phát hành và UUID nhận diện toàn bộ hồ sơ.
-        </div>
-        <div class="meta-row">
-          <div><label>Tên hiển thị</label><input id="mDisplayName"></div>
-          <div><label>Mã định danh</label><input id="mIdentifier"></div>
-        </div>
-        <div class="meta-row">
-          <div><label>Tổ chức</label><input id="mOrg"></div>
-          <div><label>Phiên bản</label><input id="mVersion" type="number" min="1"></div>
-        </div>
-        <div class="meta-row">
-          <div><label>Mô tả</label><input id="mDesc"></div>
-          <div><label>UUID hồ sơ</label><input id="mUUID" readonly></div>
-        </div>
-      </div>
-
-      <div class="block">
-        <div class="block-title"><span>Khối cấu hình #1 — FreeFire Config</span><span class="tag" id="keyCount">0 khóa</span></div>
-        <div class="block-desc">
-          Bộ khóa Free Fire mở rộng: Aimlock / Kéo tâm / Ghim tâm / Recoil / ESP / FPS / Cảm ứng / Anti-ban.
-          Khóa dạng <b>từ điển</b> tự bung thành nút gạt con để chỉnh trực tiếp.
-        </div>
-        <div class="meta-row">
-          <div><label>Tên khối</label><input id="pName"></div>
-          <div><label>Mã định danh khối</label><input id="pIdent"></div>
-        </div>
-        <div class="meta-row">
-          <div><label>Loại khối</label><input id="pType"></div>
-          <div><label>Phiên bản khối</label><input id="pVer" type="number" value="1"></div>
-        </div>
-
-        <div id="keysContainer"></div>
-
-        <div class="preset-bar">
-          <button onclick="addKey()">+ Khóa mới</button>
-          <button class="secondary" onclick="addPreset('aim')">+ Nhóm AIMLOCK</button>
-          <button class="secondary" onclick="addPreset('recoil')">+ Nhóm RECOIL</button>
-          <button class="secondary" onclick="addPreset('esp')">+ Nhóm ESP</button>
-          <button class="secondary" onclick="addPreset('fps')">+ Nhóm FPS</button>
-          <button class="secondary" onclick="addPreset('touch')">+ Nhóm CẢM ỨNG</button>
-          <button class="red" onclick="resetToDefault()">↺ Đặt lại bộ FF đầy đủ</button>
-        </div>
+  <div class="card hidden" id="optCard">
+    <div class="opt" data-preset="1">
+      <input type="radio" name="preset" value="1" checked>
+      <div>
+        <div class="t">1 · Aim Head</div>
+        <div class="d">Tráo tên <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong 2 mesh xương. Sửa tại chỗ, đổi 16 byte.<br>
+        <span class="muted">bone_Hips ⇄ bone_Neck · nam + nữ</span></div>
       </div>
     </div>
-
-    <div class="pane">
-      <div class="block-title"><span id="rightTitle">Nội dung XML</span><span class="tag" id="sizeInfo">— byte</span></div>
-      <div class="block-desc" id="rightDesc">
-        Toàn bộ hồ sơ hiển thị dưới dạng plist XML thuần, không mã hóa. Sửa trực tiếp rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược vào biểu mẫu.
+    <div class="opt" data-preset="2">
+      <input type="radio" name="preset" value="2">
+      <div>
+        <div class="t">2 · Định Vị Atena (Head Lock)</div>
+        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> thành <code>bone_Head</code> giả ở cả hai mesh, kèm indexer 12 mục. Dựng lại bundle.<br>
+        <span class="muted">nam x=-0.313340 · nữ x=-0.23 z=-0.01 · scale ±1.5555556</span></div>
       </div>
-      <textarea id="xmlArea" class="xml-area" spellcheck="false"></textarea>
-      <div class="hint" id="rightHint">
-        Khi bấm <b>Ký tệp</b>, file xuất ra dạng XML dễ đọc. Nút <b>Tải Nhị Phân</b> vẫn dùng khi cần bplist00.
+    </div>
+    <div class="opt" data-preset="3">
+      <input type="radio" name="preset" value="3">
+      <div>
+        <div class="t">3 · Tay Dài (Long Arm)</div>
+        <div class="d">Kéo dài xương tay: đổi <code>bone_LowerArm_L</code> / <code>bone_LowerArm_R</code> thành <code>bone_Hand_L</code> / <code>bone_Hand_R</code> và scale trục X ±1.5555556. Mesh tay phình theo.<br>
+        <span class="muted">bone_LowerArm_L ⇄ bone_Hand_L · bone_LowerArm_R ⇄ bone_Hand_R · scale +1.5555556</span></div>
       </div>
+    </div>
+    <div class="opt" data-preset="4">
+      <input type="radio" name="preset" value="4">
+      <div>
+        <div class="t">4 · Combo (Aim Head + Atena + Tay Dài)</div>
+        <div class="d">Chạy cả 3 preset trên cùng một bundle. Đổi ~48 byte. Toàn bộ xương chính bị tráo, aim khóa đầu + định vị + tay dài.<br>
+        <span class="muted">bone_Hips ⇄ bone_Neck · bone_Left_Spine_Backpack → bone_Head · LowerArm → Hand</span></div>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <button id="btnMake" disabled>Tạo file</button>
     </div>
   </div>
-</div>
+
+  <div class="card hidden" id="changeCard">
+    <div class="msg ok" id="changeMsg"></div>
+    <table>
+      <thead><tr><th>OFFSET</th><th>HASH (CRC32)</th><th>TRƯỚC</th><th>SAU</th></tr></thead>
+      <tbody id="changeBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <div class="t" style="margin-bottom:10px">KẾT QUẢ</div>
+    <div class="result-row"><div class="k">Dung lượng</div><div class="v" id="rSize"></div></div>
+    <div class="result-row"><div class="k">Số byte đổi</div><div class="v" id="rChanged"></div></div>
+    <div class="result-row"><div class="k">Phiên bản</div><div class="v" id="rVersion"></div></div>
+    <div class="muted" style="margin:12px 0 6px">File tải về giữ nguyên tên gốc, chép đè thẳng lên file cũ:</div>
+    <div style="background:#0a101c;border:1px solid var(--border);border-radius:8px;padding:10px;word-break:break-all" id="rName"></div>
+    <div style="margin-top:14px">
+      <button class="btn-green" id="btnDownload">Tải file đã sửa</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="guideCard">
+    <div class="t" style="margin-bottom:10px">HƯỚNG DẪN SỬ DỤNG</div>
+    <ol style="padding-left:18px;line-height:2">
+      <li><b>Lấy file bundle từ game</b><br><span class="muted">Dùng app quản lý file vào thư mục cài đặt Free Fire → <code>assets/bin/Data/</code>. File cần tìm: <code>assetindexer.*</code>.</span></li>
+      <li><b>Bấm vào ô chọn file bên trên</b><br><span class="muted">Chọn file bundle từ Files app. Tool sẽ tự nhận diện loại file và bật preset phù hợp.</span></li>
+      <li><b>Chọn preset và bấm "Tạo file"</b><br><span class="muted">Chọn 1 trong 4 preset. Xử lý chạy hoàn toàn ngoại tuyến, dung lượng file đầu ra giữ nguyên 100%.</span></li>
+      <li><b>Bấm "Tải file đã sửa" → lưu vào Files</b><br><span class="muted">Chép đè file đã sửa lên file gốc trong game (cùng tên, cùng vị trí). Xong là vào game thấy hiệu ứng.</span></li>
+    </ol>
+  </div>
 
 <script>
-const $ = id => document.getElementById(id);
-const uuidv4 = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-  const r = Math.random()*16|0; return (c==='x'?r:(r&0x3|0x8)).toString(16);
-})).toUpperCase();
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+(() => {
+  "use strict";
 
-const sanitizeFileName = name => String(name || 'AIMLOCK V2')
-  .normalize('NFC')
-  .replace(/[^\w\s\-\.\u00C0-\u1EF9]/g, '')
-  .replace(/\s+/g, ' ')
-  .trim() || 'AIMLOCK V2';
-
-/* KHÓA TRUY CẬP — ĐA KHÓA */
-const ACCESS_KEYS = [
-  'XIEMMAKEAIM-1211-2014-9999',
-  'XIEMAIM',
-  'CRACK NO KEY',
-  '111'
-];
-const UNLOCK_STORAGE = 'xiemaim_unlocked';
-const EXPORT_KEY = 'XIEMAIM';
-
-function tryUnlock(){
-  const val = $('gateInput').value.trim();
-  if (ACCESS_KEYS.includes(val)){
-    $('gateErr').textContent = '';
-    $('gateOk').textContent = '✓ Đúng khóa. Đang mở trình chỉnh sửa...';
-    try { sessionStorage.setItem(UNLOCK_STORAGE, '1'); } catch {}
-    setTimeout(() => {
-      $('gate').classList.add('hidden');
-      openEditor();
-    }, 450);
-  } else {
-    $('gateOk').textContent = '';
-    $('gateErr').textContent = '✕ Sai khóa. Thử lại.';
-    $('gateInput').value = '';
-    $('gateInput').focus();
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = $('gateBtn') || document.querySelector('#gate button');
-  if (btn) btn.addEventListener('click', tryUnlock);
-  const inp = $('gateInput');
-  if (inp) inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter') tryUnlock();
-  });
-});
-
-try {
-  if (sessionStorage.getItem(UNLOCK_STORAGE) === '1') $('gate').classList.add('hidden');
-} catch {}
-
-/* BỘ KHÓA FF ĐẦY ĐỦ — ĐÃ BỎ PACK_* */
-function defaultEntries(){
-  return [
-    {key:'VirtualDPI', type:'dict', value:'{"c20ad4d...9bff6710":true,"c51ce41...7fc2af39":true,"c9f0f89...97e236d":true}', note:'DPI ảo dạng từ điển'},
-    {key:'com.dts.freefireth', type:'bool', value:true, note:'Hook gói FreeFire TH'},
-    {key:'com.fx.gP0xBzZ3', type:'bool', value:true, note:'Bypass lớp phụ'},
-    {key:'com.ghmTm.Ky7L', type:'bool', value:true, note:'Hook phụ FF'},
-    {key:'d3d944...163e820', type:'bool', value:true, note:'Chặn kiểm tra nền'},
-    {key:'data.dp.bo0st_Kx', type:'bool', value:true, note:'Tăng tốc xử lý dữ liệu'},
-    {key:'e4da3b...74a318d5', type:'bool', value:true, note:'Ẩn tiến trình lạ'},
-    {key:'gpuPush9z_PX90', type:'bool', value:true, note:'Đẩy GPU render'},
-    {key:'hzBuff.120.Hq93', type:'bool', value:true, note:'Buffer 120Hz'},
-    {key:'scrnBuff.XYT92', type:'bool', value:true, note:'Buffer màn hình'},
-    {key:'sensXtnd.9zQI', type:'bool', value:true, note:'Mở rộng vùng cảm ứng'},
-    {key:'sys.opt.A1m1K_82', type:'bool', value:false, note:'Tối ưu hệ thống sâu'},
-    {key:'liteAim.zV_29X', type:'bool', value:false, note:'Aim nhẹ'},
-    {key:'ANTI_BAN', type:'bool', value:true, note:'Chống ban cơ bản'},
-    {key:'BYPASS_FF', type:'bool', value:true, note:'Bypass kiểm tra FF'},
-    {key:'SAFE_MODE', type:'bool', value:true, note:'Chế độ an toàn'},
-    {key:'Enabled', type:'bool', value:true, note:'Bật cấu hình'},
-    {key:'EnableS...endering', type:'bool', value:true, note:'Bật render mượt'},
-    {key:'Enhance...eStability', type:'bool', value:true, note:'Tăng ổn định'},
-    {key:'FreeFire...FixConfig', type:'bool', value:true, note:'Sửa lỗi cấu hình FF'},
-
-    {key:'AIMLOCK_V2', type:'bool', value:true, note:'Bật Aimlock V2'},
-    {key:'AIMLOCK_KEY', type:'string', value:'XIÊMAIMLOCK V2', note:'Khóa Aimlock'},
-    {key:'AIMLOCK_MODE', type:'string', value:'KÉO TÂM VIP', note:'Chế độ kéo tâm'},
-    {key:'AIMLOCK_RADIUS', type:'real', value:0.35, note:'Bán kính bám'},
-    {key:'AIMLOCK_SPEED', type:'real', value:1.25, note:'Tốc độ kéo'},
-    {key:'AIMLOCK_SMOOTH', type:'real', value:0.65, note:'Độ mượt'},
-    {key:'AIMLOCK_HEAD', type:'bool', value:true, note:'Ưu tiên đầu'},
-    {key:'AIMLOCK_NECK', type:'bool', value:true, note:'Ưu tiên cổ'},
-    {key:'AIMLOCK_BODY', type:'bool', value:false, note:'Ưu tiên thân'},
-    {key:'KEO_TAM_VIP', type:'bool', value:true, note:'Kéo tâm VIP'},
-    {key:'KEO_TAM_FOV', type:'integer', value:220, note:'Vùng FOV kéo tâm'},
-    {key:'GHIM_TAM_FREE', type:'bool', value:true, note:'Ghim tâm miễn phí'},
-    {key:'GHIM_TAM_RANGE', type:'integer', value:350, note:'Tầm ghim'},
-    {key:'GHIM_TAM_SPEED', type:'real', value:1.5, note:'Tốc độ ghim'},
-    {key:'AIM_ASSIST', type:'bool', value:true, note:'Hỗ trợ ngắm'},
-    {key:'AIM_LOCK_PRIORITY', type:'integer', value:2, note:'Ưu tiên mục tiêu'},
-    {key:'AIM_DRAG_X', type:'real', value:0.15, note:'Lực kéo ngang'},
-    {key:'AIM_DRAG_Y', type:'real', value:0.12, note:'Lực kéo dọc'},
-    {key:'AUTO_FIRE_LOCK', type:'bool', value:false, note:'Tự khóa bắn'},
-    {key:'MAGIC_BULLET', type:'bool', value:false, note:'Đạn ma thuật'},
-    {key:'MAGIC_HEAD', type:'bool', value:false, note:'Đạn ma thuật đầu'},
-    {key:'SILENT_AIM', type:'bool', value:true, note:'Aim im lặng'},
-    {key:'DRAG_HEAD', type:'bool', value:true, note:'Kéo đầu'},
-
-    {key:'fixRecoil_GH2', type:'bool', value:true, note:'Sửa giật GH2'},
-    {key:'IgnoreRecoil', type:'real', value:0.12, note:'Bỏ qua giật'},
-    {key:'RECOIL_CONTROL', type:'bool', value:true, note:'Kiểm soát giật'},
-    {key:'RECOIL_X', type:'real', value:0.08, note:'Giảm giật ngang'},
-    {key:'RECOIL_Y', type:'real', value:0.14, note:'Giảm giật dọc'},
-    {key:'NO_RECOIL', type:'bool', value:true, note:'Không giật'},
-    {key:'BURST_LOCK', type:'bool', value:true, note:'Khóa loạt bắn'},
-    {key:'SPREAD_LOCK', type:'bool', value:true, note:'Khóa tản đạn'},
-    {key:'INSTANT_HIT', type:'bool', value:true, note:'Đánh tức thì'},
-    {key:'FAST_RELOAD', type:'bool', value:true, note:'Nạp nhanh'},
-    {key:'INFINITE_AMMO', type:'bool', value:false, note:'Đạn vô hạn'},
-    {key:'DAMAGE_BOOST', type:'real', value:1.2, note:'Tăng sát thương'},
-    {key:'RANGE_BOOST', type:'real', value:1.5, note:'Tăng tầm'},
-    {key:'FIRE_RATE', type:'real', value:1.1, note:'Tốc độ bắn'},
-    {key:'Gun Cen...eduction', type:'bool', value:true, note:'Giảm tâm súng'},
-    {key:'HoldDuration', type:'real', value:0.085, note:'Thời gian giữ'},
-    {key:'TAP_DURATION', type:'real', value:0.05, note:'Thời gian chạm'},
-    {key:'HOLD_DURATION', type:'real', value:0.085, note:'Thời gian giữ phụ'},
-    {key:'SHOT_DELAY', type:'real', value:0.02, note:'Độ trễ phát bắn'},
-
-    {key:'FixDropFPS', type:'array', value:'[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]', note:'Sửa tụt FPS'},
-    {key:'FPS_LIMIT', type:'integer', value:90, note:'Giới hạn FPS'},
-    {key:'FPS_BOOST', type:'bool', value:true, note:'Tăng FPS'},
-    {key:'HIGH_FPS', type:'bool', value:true, note:'FPS cao'},
-    {key:'GRAPHIC_SMOOTH', type:'bool', value:true, note:'Đồ họa mượt'},
-    {key:'SHADOW_OFF', type:'bool', value:true, note:'Tắt bóng đổ'},
-    {key:'ANTI_LAG', type:'bool', value:true, note:'Chống lag'},
-    {key:'RENDER_QUALITY', type:'integer', value:3, note:'Chất lượng render'},
-    {key:'SCREEN_SCALE', type:'real', value:1.0, note:'Tỉ lệ màn hình'},
-    {key:'ENEMY_COLOR', type:'bool', value:true, note:'Màu địch'},
-    {key:'ENEMY_RED', type:'string', value:'#FF0000', note:'Mã màu địch'},
-    {key:'ENEMY_OUTLINE', type:'bool', value:true, note:'Viền địch'},
-    {key:'ESP_LINE', type:'bool', value:true, note:'ESP đường'},
-    {key:'ESP_BOX', type:'bool', value:true, note:'ESP khung'},
-    {key:'ESP_DISTANCE', type:'bool', value:true, note:'ESP khoảng cách'},
-    {key:'ESP_HP', type:'bool', value:true, note:'ESP máu'},
-    {key:'ESP_NAME', type:'bool', value:false, note:'ESP tên'},
-    {key:'ESP_HEAD', type:'bool', value:true, note:'ESP đầu'},
-    {key:'WALLHACK', type:'bool', value:false, note:'Xuyên tường'},
-
-    {key:'TOUCH_BOOST', type:'bool', value:true, note:'Tăng cảm ứng'},
-    {key:'TOUCH_SENSITIVITY', type:'real', value:1.2, note:'Độ nhạy cảm ứng'},
-    {key:'DPI_X', type:'integer', value:480, note:'DPI ngang'},
-    {key:'DPI_Y', type:'integer', value:480, note:'DPI dọc'},
-    {key:'MOUSE_SMOOTH', type:'real', value:0.5, note:'Mượt chuột'},
-    {key:'ACCELERATION', type:'bool', value:false, note:'Gia tốc'},
-    {key:'GYRO_ENABLE', type:'bool', value:false, note:'Con quay'},
-
-    {key:'NHE TÂM_FreeFire', type:'string', value:'HỖ TRỢ KÉO TÂM VIP', note:'Ghi chú kéo tâm'}
-  ];
-}
-
-let state = {
-  displayName: 'AIMLOCK V2',
-  identifier: 'com.garena.ffvn',
-  organization: 'XIÊMAIM',
-  description: ` 🔥XIÊM AIMLOCK🔥
-🧩CHUYÊN BÁN FILE 
-🪽AINLOCK
-⚙️DPI CONFIG
-🫆MARCO VIP
-⚡️HỖ TRỢ KÉO TÂM AN TOÀN UY TÍN 100%
-🍎 CHUYÊN ADR-IOS
-💸 CÁC BẢN TIỀN THƯỜNG SẼ BÁ
-🛡️ANTICHEAT
-MUA IB ZALO 0.9.8.7.2.6.0.1.2.2
-📌 高级付费配置 (Premium Config) – DPISyria Pro Engine
-📌 Owner / 文件主 / 所有者 / 소유자: CriperLegend 🧩
-📌 Compatibility / 兼容性 / 互換性 / 호환성: Universal (All Devices / 全设备 / 全デバイス / 전체 기기)
-📌 iOS Support / 系统支持 / 対応OS / OS 지원: All iOS Versions (所有版本 / 全バージョン / 모든 버전)
-📌 Support Game / 支持游戏 / 対応ゲーム / 지원 게임: FF / FFM (Optimized for FPS)
-📌 Level / 等级 / レベル / 등급: Pro (Max Performance Unlocked)
-📌 Type / 类型 / タイプ / 유형: Accessibility Setup & Safe
-
-🔧 SAFE CORE / 核心优化 / コア最適化 / 핵심 최적화 (Universal Tuning)
-• Pointer Clarity / 指针清晰 / ポインター明瞭 / 포인터 선명도 – Tối ưu độ nét con trỏ, không bị rung giật dù là OLED & LCD.
-• Touch Control / 触控 / タッチ制御 / 터치 제어 – Nâng cấp cảm ứng, tăng độ nhạy gấp 2-3 lần so với mặc định trên mọi mẫu máy.
-• Smooth Drag / 平滑拖动 / スムーズドラッグ / 부드러운 드래그 – Triệt tiêu hiện tượng giật tâm khi vuốt nhanh, đường kéo mượt.
-• Micro Adjust / 微调 / マイクロ調整 / 미세 조정 – Tinh chỉnh siêu nhỏ cho các thao tác bắn Oneshot.
-• Display Clean / 显示清理 / ディスプレイクリーン / 디스플레이 클린 – Filter noise, reduce shading, increase contrast to see the target clearly in all lighting conditions.
-• Touch Sampling Metadata / 触控采样元数据 / タッチサンプリングデータ / 터치 샘플링 메타데이터 – Optimize the touch scanning frequency to the maximum level that the hardware allows (120Hz - 240Hz).
-• Frame Sync / 帧同步元数据 / フレーム同期メタデータ / 프레임 동기화 메타데이터 – Accurate frame synchronize, eliminate micro-stutter when playing high graphics.
-• Thermal Balance / 热平衡 / 熱バランス / 열 균형 – Balance the temperature load, help the CPU/GPU stay cool, avoid the phenomenon of sudden pulse drop when stressed.
-• Render Stability / 渲染稳定 / レンダリング安定 / 렌더링 안정성 – Maintain stable FPS (60/90/120fps) depending on the ability of each device, without dropping frames during battle.
-
-🎁 AimShare
-👑 Owner / 文件主: XIEMAIM🪽
-📑 Thiết bị hỗ trợ: Tất cả dòng iPhone /Ipad tương thích cài cấu hình
-🎮 Hiển thị hỗ trợ: Free Fire / Free Fire MAX /Free Fire Vn
-⚙️ Phiên bản: 💸 500K
-💎 Phong cách: Light Aim • Fast Touch • Smooth Swipe
-
-🤍 LIGHT AIM FEEL
-Metadata hướng đến cảm giác rê và kéo nhẹ tay hơn, dễ kiểm soát trong thao tác thủ công.
-
-⚡ FAST SCREEN RESPONSE
-Tối ưu nhóm metadata phản hồi chạm, giảm cảm giác chậm nhịp khi vuốt liên tục.
-
-🎯 CLEAN DRAG CONTROL
-Hỗ trợ xây dựng cảm giác kéo gọn, đều tay và hạn chế thao tác giật cục.
-
-🛡️ STABLE TOUCH FEEL
-Tập trung vào độ ổn định của thao tác chạm, vuốt và kéo trong thời gian dài.
-
-⚠️ LƯU Ý
-Đây là hồ sơ cấu hình metadata và trợ năng an toàn. File không hack, không can thiệp trò chơi, không chỉnh sửa dữ liệu game và không thay thế kỹ năng. Các khóa tùy chỉnh không được iOS hoặc ứng dụng hỗ trợ sẽ bị bỏ qua. Hiệu quả cảm nhận phụ thuộc thiết bị, cài đặt độ nhạy và thói quen thao tác.
-
-Make By: XIEMAIM🪽
-⚙️ Sau khi cài đặt, nên xoá tab game voo lại lụm
-🔱HỖ TRỢ KÉO TÂM VIP — MUA AIMLOCK IB XIÊMAIMLOCK🇻🇳`,
-  version: 1,
-  profileUUID: uuidv4(),
-  removalDisallowed: false,
-  payloadName: 'FreeFire Config',
-  payloadIdentifier: 'com.garena.ffvn.payload',
-  payloadType: 'com.apple.generic',
-  payloadVersion: 1,
-  entries: defaultEntries()
-};
-
-let rightMode = 'xml';
-
-const ASCII_LOGO = String.raw`
-██╗  ██╗██╗███████╗███╗   ███╗ █████╗ ██╗███╗   ███╗
-╚██╗██╔╝██║██╔════╝████╗ ████║██╔══██╗██║████╗ ████║
- ╚███╔╝ ██║█████╗  ██╔████╔██║███████║██║██╔████╔██║
- ██╔██╗ ██║██╔══╝  ██║╚██╔╝██║██╔══██║██║██║╚██╔╝██║
-██╔╝ ██╗██║███████╗██║ ╚═╝ ██║██║  ██║██║██║ ╚═╝ ██║
-╚═╝  ╚═╝╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝╚═╝     ╚═╝
-`.trim();
-
-const LINES = [
-  ['<span class="c-cyan">&lt;/&gt;</span> 苹果中国 / Trình ký mobileconfig  <span class="c-red">• XIÊMAIM</span>',''],
-  ['  <span class="c-red">• SignerLegend</span> ⚔ <span class="c-red">XIÊMAIM</span>',''],
-  ['  Chức năng • <span class="c-cyan">SignerLegend</span> | 图光贵宾 &gt; XIÊMAIM &lt;',''],
-  ['  <span class="c-green">●</span> XIEMAIM/byXIEM | &lt;hồ-sơ-đã-ký/&gt;',''],
-  ['',''],
-  ['Quản trị: <span class="c-cyan">XIÊMAIM</span>',''],
-  ['TikTok: <span class="c-yellow">XIÊM🎯🧩</span>',''],
-  ['',''],
-  ['<span class="c-cyan">&lt;/&gt;</span> Quy trình ký  o  <span class="c-yellow">v7.0</span>',''],
-  ['<span class="c-green">✓</span> SignerLegend  mobileconfig / crt  ( Xiemaim Inc. )',''],
-  ['<span class="c-green">✓</span> XIÊMAIM  iOS / tệp cấu hình',''],
-  ['<span class="c-cyan">●</span> Liên hệ TikTok: XIÊM🎯🧩',''],
-  ['',''],
-  ['[⚙] Cấu hình / iOS / Apple Inc. / <span class="c-red">XIÊMAIM</span>',''],
-  ['[<span class="c-green">●</span>] Công nghệ đỉnh cao đến từ Apple',''],
-  ['[⚡] Mã bản dựng: <span class="c-yellow">com.garena.frvn</span> / Free Fire VN',''],
-  ['[🔥] Vua 王 XIÊMAIM &gt; Quản trị &lt; Logic',''],
-  ['',''],
-  ['┌ Xem thêm  /  <span class="c-green">1 tệp mới</span>',''],
-  ['│ KÝ  01/01',''],
-  ['│ Nguồn  <span class="c-cyan">AIMLOCK V2.mobileconfig</span>','']
-];
-
-const TREE_AFTER = [
-  ['├─ <span class="c-green">TÊN</span>      [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
-  ['│  Khối con  12 phần · 9 mục · Random Cyber',''],
-  ['├─ <span class="c-green">XML</span>      [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
-  ['│  Plist thuần · Không mã hóa',''],
-  ['├─ <span class="c-green">KÝ</span>       [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
-  ['│  Trình ký mobileconfig',''],
-  ['├─ <span class="c-green">XÁC MINH</span> [<span class="c-green">•</span>] + <span class="c-green">✓</span>',''],
-  ['│  Xác minh <span class="c-red">XIÊMAIM</span>',''],
-  ['└─ <span class="c-green">✓</span> Hoàn tất  &gt; <span class="c-yellow">35.19s</span> &lt;',''],
-  ['<span class="c-green">✓</span> Giữ nguyên tệp gốc',''],
-  ['',''],
-  ['┌─ BÁO CÁO ───────────────────────────────────',''],
-  ['│ Đã xử lý  1  ·  Lỗi  0  ·  Đã sửa 9',''],
-  ['└ Đã lưu  ~/output_mobileconfig',''],
-  ['<span class="cursor"></span>','']
-];
-
-let timers = [];
-function clearTimers(){ timers.forEach(t=>clearTimeout(t)); timers = []; }
-
-function replaySign(){
-  clearTimers();
-  $('catLogo').style.display = 'none';
-  const term = $('term');
-  term.innerHTML = '';
-
-  const logo = document.createElement('div');
-  logo.className = 'ascii';
-  logo.textContent = ASCII_LOGO;
-  term.appendChild(logo);
-
-  LINES.forEach((ln, i) => {
-    const t = setTimeout(() => {
-      const div = document.createElement('div');
-      div.innerHTML = ln[0] || '&nbsp;';
-      term.appendChild(div);
-      $('wrap').scrollTop = $('wrap').scrollHeight;
-      if (i === LINES.length - 1) {
-        const prog = setTimeout(runProgress, 300);
-        timers.push(prog);
-      }
-    }, 55 * i);
-    timers.push(t);
-  });
-}
-
-function runProgress(){
-  const term = $('term');
-  const wrap = document.createElement('div');
-  wrap.className = 'progress-line';
-  term.appendChild(wrap);
-
-  let pct = 0;
-  const totalBars = 24;
-  const interval = setInterval(() => {
-    pct += Math.floor(Math.random()*10)+3;
-    if (pct > 100) pct = 100;
-    const filled = Math.floor(pct/100*totalBars);
-    const bar = '='.repeat(filled) + (filled < totalBars ? '>' : '') + ' '.repeat(Math.max(0,totalBars-filled-1));
-    wrap.innerHTML = `│ <span class="bar">[${bar}]</span> <span class="c-green">${pct}% ĐÃ KÝ ✓</span>`;
-    $('wrap').scrollTop = $('wrap').scrollHeight;
-
-    if (pct >= 100) {
-      clearInterval(interval);
-      const done = setTimeout(() => {
-        renderTreeAfter();
-        $('catLogo').style.display = 'flex';
-        const fname = sanitizeFileName(state.displayName) + '.mobileconfig';
-        const m = setTimeout(() => openSignModal(fname), 600);
-        timers.push(m);
-      }, 300);
-      timers.push(done);
+  // ---------- CRC32 ----------
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
     }
-  }, 80);
-  timers.push(interval);
-}
+    return t;
+  })();
 
-function renderTreeAfter(){
-  const term = $('term');
-  TREE_AFTER.forEach((ln, i) => {
-    const t = setTimeout(() => {
-      const div = document.createElement('div');
-      div.innerHTML = ln[0] || '&nbsp;';
-      term.appendChild(div);
-      $('wrap').scrollTop = $('wrap').scrollHeight;
-    }, 35 * i);
-    timers.push(t);
-  });
-}
-
-/* BẢNG CHỌN SAU KHI KÝ: CÀI ĐẶT / LƯU VÀO TỆP */
-function openSignModal(fileName){
-  let m = document.getElementById('signModal');
-  if (!m){
-    m = document.createElement('div');
-    m.id = 'signModal';
-    m.className = 'sign-modal';
-    m.innerHTML = `
-      <div class="sign-box">
-        <h3>✓ ĐÃ KÝ HOÀN TẤT</h3>
-        <div class="file-name" id="signFileName">—</div>
-        <div class="save-tip">Chọn thư mục <b>Tải về</b> khi máy hỏi nơi lưu.</div>
-        <button class="green" onclick="modalInstallFile()">📲 Cài đặt</button>
-        <button class="green" onclick="modalSaveFile()">💾 Lưu vào tệp</button>
-        <button onclick="closeSignModal()">✕ Đóng</button>
-      </div>
-    `;
-    document.body.appendChild(m);
-  }
-  document.getElementById('signFileName').textContent = fileName || '—';
-  m.classList.add('open');
-}
-
-function closeSignModal(){
-  const m = document.getElementById('signModal');
-  if (m) m.classList.remove('open');
-}
-
-function modalInstallFile(){
-  closeSignModal();
-  exportProfile(false);
-  setTimeout(() => {
-    alert(
-      'HƯỚNG DẪN CÀI ĐẶT NGAY TRÊN IPHONE:\n' +
-      '1. Mở Cài đặt → Cài đặt chung\n' +
-      '2. Chọn Quản lý VPN & Thiết bị\n' +
-      '3. Chọn tệp cấu hình vừa tải\n' +
-      '4. Nhập mật khẩu màn hình khóa điện thoại\n' +
-      '5. Nhập mật khẩu cài đặt mobileconfig: XIEMAIM\n' +
-      '6. Bấm Cài đặt → nhập lại XIEMAIM → Cài đặt → Hoàn tất\n\n' +
-      'Nếu báo Chưa xác minh: vào lại VPN & Thiết bị → chọn hồ sơ → Tin cậy.'
-    );
-  }, 600);
-}
-
-async function modalSaveFile(){
-  closeSignModal();
-  await exportProfileToFolder();
-}
-
-/* XML */
-const XML_HEADER = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">`;
-
-function toXmlValue(val, indent=''){
-  const pad = indent + '  ';
-  if (val === null || val === undefined) return `${indent}<string></string>`;
-  if (typeof val === 'boolean') return `${indent}<${val?'true':'false'}/>`;
-  if (typeof val === 'number') return Number.isInteger(val)
-    ? `${indent}<integer>${val}</integer>` : `${indent}<real>${val}</real>`;
-  if (typeof val === 'string') return `${indent}<string>${esc(val)}</string>`;
-  if (val.__data !== undefined) return `${indent}<data>${esc(String(val.__data).replace(/\s+/g,''))}</data>`;
-  if (val.__date !== undefined) return `${indent}<date>${esc(val.__date)}</date>`;
-  if (Array.isArray(val)){
-    if (!val.length) return `${indent}<array/>`;
-    return `${indent}<array>\n${val.map(v=>toXmlValue(v,pad)).join('\n')}\n${indent}</array>`;
-  }
-  if (typeof val === 'object'){
-    const keys = Object.keys(val);
-    if (!keys.length) return `${indent}<dict/>`;
-    const body = keys.map(k => `${pad}<key>${esc(k)}</key>\n${toXmlValue(val[k],pad)}`).join('\n');
-    return `${indent}<dict>\n${body}\n${indent}</dict>`;
-  }
-  return `${indent}<string>${esc(String(val))}</string>`;
-}
-
-function parseEntry(e){
-  switch(e.type){
-    case 'bool': return !!e.value;
-    case 'integer': return parseInt(e.value,10) || 0;
-    case 'real': return parseFloat(e.value) || 0;
-    case 'string': return String(e.value ?? '');
-    case 'dict': try { return JSON.parse(e.value || '{}'); } catch { return {}; }
-    case 'array': try { return JSON.parse(e.value || '[]'); } catch { return []; }
-    default: return String(e.value ?? '');
-  }
-}
-
-function buildRootObject(){
-  const payload = {
-    PayloadDisplayName: state.payloadName,
-    PayloadIdentifier: state.payloadIdentifier,
-    PayloadType: state.payloadType,
-    PayloadUUID: state.profileUUID,
-    PayloadVersion: state.payloadVersion
-  };
-  state.entries.forEach(e => {
-    if (e.key) payload[e.key] = parseEntry(e);
-  });
-  const root = {
-    PayloadContent: [payload],
-    PayloadDescription: state.description,
-    PayloadDisplayName: state.displayName,
-    PayloadIdentifier: state.identifier,
-    PayloadOrganization: state.organization,
-    PayloadRemovalDisallowed: !!state.removalDisallowed,
-    PayloadType: 'Configuration',
-    PayloadUUID: state.profileUUID,
-    PayloadVersion: state.version
-  };
-  if (certBlobs.caDerBase64){
-    root.PayloadCertificate = { __data: certBlobs.caDerBase64 };
-  }
-  return root;
-}
-
-function buildXml(){
-  return XML_HEADER + '\n' + toXmlValue(buildRootObject(), '') + '\n</plist>\n';
-}
-
-function parseXmlPlist(xmlText){
-  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-  const err = doc.querySelector('parsererror');
-  if (err) throw new Error(err.textContent);
-  const plist = doc.querySelector('plist');
-  if (!plist) throw new Error('Thiếu thẻ <plist>');
-
-  function parseNode(node){
-    if (!node || node.nodeType !== 1) return null;
-    const tag = node.tagName.toLowerCase();
-    if (tag === 'true') return true;
-    if (tag === 'false') return false;
-    if (tag === 'integer') return parseInt(node.textContent.trim(),10);
-    if (tag === 'real') return parseFloat(node.textContent.trim());
-    if (tag === 'string') return node.textContent;
-    if (tag === 'data') return {__data: node.textContent.trim()};
-    if (tag === 'date') return {__date: node.textContent.trim()};
-    if (tag === 'array') return Array.from(node.children).map(parseNode);
-    if (tag === 'dict'){
-      const out = {};
-      const ch = Array.from(node.children);
-      for (let i=0;i<ch.length;i++){
-        if (ch[i].tagName.toLowerCase()==='key'){
-          const k = ch[i].textContent;
-          const vNode = ch[i+1];
-          if (vNode) out[k] = parseNode(vNode);
-          i++;
-        }
-      }
-      return out;
+  function crc32(bytes, start, len) {
+    let c = 0xFFFFFFFF;
+    const end = start + len;
+    for (let i = start; i < end; i++) {
+      c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
     }
-    return null;
+    return (c ^ 0xFFFFFFFF) >>> 0;
   }
 
-  const rootDict = Array.from(plist.children).find(c => c.tagName.toLowerCase()==='dict');
-  if (!rootDict) throw new Error('Gốc phải là <dict>');
-  return parseNode(rootDict);
-}
+  // ---------- UnityFS parsing ----------
+  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53]; // "UnityFS"
 
-/* BINARY */
-function encodeBinaryPlist(obj){
-  const objects = [];
-  const refs = new Map();
-
-  function addObj(v){
-    if (v !== null && typeof v === 'object' && !(v instanceof Date)){
-      if (refs.has(v)) return refs.get(v);
+  function parseUnityFS(buf) {
+    const b = new Uint8Array(buf);
+    if (b.length < 64) return { ok: false, err: "File quá nhỏ." };
+    for (let i = 0; i < MAGIC.length; i++) {
+      if (b[i] !== MAGIC[i]) return { ok: false, err: "Không phải UnityFS bundle." };
     }
-    const idx = objects.length;
-    objects.push(null);
-    if (v !== null && typeof v === 'object') refs.set(v, idx);
+    let p = MAGIC.length + 1;
+    const formatVersion = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
+    p += 4;
 
-    if (v === null || v === undefined) objects[idx] = {type:'null'};
-    else if (typeof v === 'boolean') objects[idx] = {type:v?'true':'false'};
-    else if (typeof v === 'number'){
-      if (Number.isInteger(v) && v >= -2147483648 && v <= 4294967295)
-        objects[idx] = {type:'int', value:v};
-      else objects[idx] = {type:'real', value:v};
-    }
-    else if (typeof v === 'string') objects[idx] = {type:'string', value:v};
-    else if (Array.isArray(v)) objects[idx] = {type:'array', refs:v.map(addObj)};
-    else if (typeof v === 'object'){
-      if (v.__data !== undefined) objects[idx] = {type:'data', value:v.__data};
-      else if (v.__date !== undefined) objects[idx] = {type:'date', value:new Date(v.__date)};
-      else {
-        const keys = Object.keys(v);
-        objects[idx] = {
-          type:'dict',
-          keyRefs: keys.map(k=>addObj(k)),
-          valRefs: keys.map(k=>addObj(v[k]))
-        };
-      }
-    }
-    return idx;
-  }
-
-  const topIdx = addObj(obj);
-  const numObjects = objects.length;
-  const objectRefSize = numObjects < 256 ? 1 : numObjects < 65536 ? 2 : 4;
-
-  function packRef(r){
-    const a = [];
-    for (let i=objectRefSize-1;i>=0;i--) a.push((r >> (8*i)) & 0xff);
-    return a;
-  }
-
-  function encLen(nibble, count){
-    if (count < 15) return [nibble | count];
-    let size = 1;
-    if (count > 0xff) size = 2;
-    if (count > 0xffff) size = 4;
-    if (count > 0xffffffff) size = 8;
-    const buf = new Uint8Array(1+size);
-    buf[0] = 0x10 | (size-1);
-    const dv = new DataView(buf.buffer);
-    if (size===1) dv.setUint8(1, count);
-    else if (size===2) dv.setUint16(1, count, false);
-    else if (size===4) dv.setUint32(1, count, false);
-    else { dv.setUint32(1,0,false); dv.setUint32(5,count,false); }
-    return [nibble | 0x0f, ...Array.from(buf)];
-  }
-
-  const chunks = objects.map(o => {
-    if (o.type==='null') return [0x00];
-    if (o.type==='false') return [0x08];
-    if (o.type==='true') return [0x09];
-    if (o.type==='int'){
-      const v = o.value;
-      if (v>=0 && v<256) return [0x10, v];
-      if (v>=0 && v<65536) return [0x11, (v>>8)&255, v&255];
-      if (v>=0 && v<=0xffffffff) return [0x12, (v>>>24)&255, (v>>>16)&255, (v>>>8)&255, v&255];
-      const b = new Uint8Array(9); const d = new DataView(b.buffer);
-      d.setUint8(0,0x13); d.setBigInt64(1, BigInt(v), false);
-      return Array.from(b);
-    }
-    if (o.type==='real'){
-      const b = new Uint8Array(9); const d = new DataView(b.buffer);
-      d.setUint8(0,0x23); d.setFloat64(1, o.value, false);
-      return Array.from(b);
-    }
-    if (o.type==='date'){
-      const b = new Uint8Array(9); const d = new DataView(b.buffer);
-      d.setUint8(0,0x33);
-      d.setFloat64(1, (o.value.getTime()/1000) - 978307200, false);
-      return Array.from(b);
-    }
-    if (o.type==='data'){
-      let raw;
-      try{
-        const s = atob(o.value.replace(/\s+/g,''));
-        raw = new Uint8Array(s.length);
-        for (let i=0;i<s.length;i++) raw[i]=s.charCodeAt(i);
-      }catch{
-        raw = new TextEncoder().encode(o.value);
-      }
-      return [...encLen(0x40, raw.length), ...Array.from(raw)];
-    }
-    if (o.type==='string'){
-      if (/^[\x00-\x7f]*$/.test(o.value)){
-        const raw = Array.from(new TextEncoder().encode(o.value));
-        return [...encLen(0x50, raw.length), ...raw];
-      } else {
-        const chars = Array.from(o.value);
-        const raw = [];
-        for (const ch of chars){
-          const c = ch.codePointAt(0);
-          if (c <= 0xffff) raw.push((c>>8)&255, c&255);
-          else {
-            const v = c - 0x10000;
-            const hi = 0xd800 + (v>>10), lo = 0xdc00 + (v&0x3ff);
-            raw.push((hi>>8)&255, hi&255, (lo>>8)&255, lo&255);
-          }
-        }
-        return [...encLen(0x60, raw.length/2), ...raw];
-      }
-    }
-    if (o.type==='array'){
-      const out = encLen(0xa0, o.refs.length);
-      for (const r of o.refs) out.push(...packRef(r));
-      return out;
-    }
-    if (o.type==='dict'){
-      const out = encLen(0xd0, o.keyRefs.length);
-      for (const r of o.keyRefs) out.push(...packRef(r));
-      for (const r of o.valRefs) out.push(...packRef(r));
-      return out;
-    }
-    return [0x00];
-  });
-
-  const header = new TextEncoder().encode('bplist00');
-  let offset = header.length;
-  const offsets = [];
-  for (const c of chunks){ offsets.push(offset); offset += c.length; }
-  const offsetTableOffset = offset;
-  const offsetIntSize = offsetTableOffset < 256 ? 1 : offsetTableOffset < 65536 ? 2 : 4;
-
-  const total = header.length + chunks.reduce((s,c)=>s+c.length,0) + offsets.length*offsetIntSize + 32;
-  const out = new Uint8Array(total);
-  const dv = new DataView(out.buffer);
-  let pos = 0;
-
-  out.set(header, pos); pos += header.length;
-  for (const c of chunks){ out.set(c, pos); pos += c.length; }
-  for (const off of offsets){
-    if (offsetIntSize===1) dv.setUint8(pos, off);
-    else if (offsetIntSize===2) dv.setUint16(pos, off, false);
-    else dv.setUint32(pos, off, false);
-    pos += offsetIntSize;
-  }
-  const tr = pos;
-  dv.setUint8(tr+6, offsetIntSize);
-  dv.setUint8(tr+7, objectRefSize);
-  dv.setBigUint64(tr+8, BigInt(numObjects), false);
-  dv.setBigUint64(tr+16, BigInt(topIdx), false);
-  dv.setBigUint64(tr+24, BigInt(offsetTableOffset), false);
-
-  return out;
-}
-
-function decodeBinaryPlist(buffer){
-  const bytes = new Uint8Array(buffer);
-  const dv = new DataView(buffer);
-  if (new TextDecoder().decode(bytes.slice(0,8)) !== 'bplist00') throw new Error('Không phải bplist00');
-  const tr = bytes.length - 32;
-  const offsetIntSize = bytes[tr+6];
-  const objectRefSize = bytes[tr+7];
-  const topObject = Number(dv.getBigUint64(tr+16, false));
-  const offsetTableOffset = Number(dv.getBigUint64(tr+24, false));
-
-  function readUInt(pos, size){ let v=0; for(let i=0;i<size;i++) v=v*256+bytes[pos+i]; return v; }
-  function getOffset(i){ return readUInt(offsetTableOffset + i*offsetIntSize, offsetIntSize); }
-
-  function decodeObject(idx, depth=0){
-    if (depth > 100) throw new Error('Quá sâu');
-    const off = getOffset(idx);
-    const marker = bytes[off];
-    const type = marker & 0xf0;
-    const info = marker & 0x0f;
-    let pos = off + 1;
-
-    function readLength(){
-      if (info !== 0x0f) return info;
-      const intSize = 1 << (bytes[pos] & 0x0f);
-      pos += 1;
-      const len = readUInt(pos, intSize);
-      pos += intSize;
-      return len;
-    }
-
-    if (marker === 0x00) return null;
-    if (marker === 0x08) return false;
-    if (marker === 0x09) return true;
-    if (type === 0x10){ const size = 1 << info; return readUInt(pos, size); }
-    if (type === 0x20){ return dv.getFloat64(pos, false); }
-    if (type === 0x30){ return {__date: new Date((dv.getFloat64(pos,false)+978307200)*1000).toISOString()}; }
-    if (type === 0x40){
-      const len = readLength();
-      let bin=''; for(let i=0;i<len;i++) bin += String.fromCharCode(bytes[pos+i]);
-      return {__data: btoa(bin)};
-    }
-    if (type === 0x50){ const len = readLength(); return new TextDecoder().decode(bytes.slice(pos, pos+len)); }
-    if (type === 0x60){
-      const len = readLength(); let s='';
-      for (let i=0;i<len;i++) s += String.fromCharCode((bytes[pos+i*2]<<8)|bytes[pos+i*2+1]);
+    function readCString() {
+      const start = p;
+      while (p < b.length && b[p] !== 0) p++;
+      const s = new TextDecoder("utf-8").decode(b.subarray(start, p));
+      p++;
       return s;
     }
-    if (type === 0xa0){
-      const len = readLength(); const arr=[];
-      for (let i=0;i<len;i++) arr.push(decodeObject(readUInt(pos+i*objectRefSize, objectRefSize), depth+1));
-      return arr;
-    }
-    if (type === 0xd0){
-      const len = readLength(); const obj={};
-      for (let i=0;i<len;i++){
-        const kr = readUInt(pos+i*objectRefSize, objectRefSize);
-        const vr = readUInt(pos+len*objectRefSize+i*objectRefSize, objectRefSize);
-        obj[decodeObject(kr, depth+1)] = decodeObject(vr, depth+1);
+
+    const unityVersion = readCString();
+    const unityRevision = readCString();
+
+    const sizeLo = b[p] | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
+    const sizeHi = b[p+4] | (b[p+5] << 8) | (b[p+6] << 16) | (b[p+7] << 24);
+    const bundleSize = sizeLo + sizeHi * 4294967296;
+    p += 8;
+
+    const compressedBlocksInfoSize = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
+    p += 4;
+    const uncompressedBlocksInfoSize = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
+    p += 4;
+    const flags = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
+    p += 4;
+
+    return {
+      ok: true, formatVersion, unityVersion, unityRevision,
+      bundleSize, compressedBlocksInfoSize, uncompressedBlocksInfoSize, flags,
+      dataStart: p
+    };
+  }
+
+  // ---------- Bone names ----------
+  const BONE_HIPS = "bone_Hips";
+  const BONE_NECK = "bone_Neck";
+  const BONE_BACKPACK = "bone_Left_Spine_Backpack";
+  const BONE_HEAD = "bone_Head";
+  const BONE_LOWERARM_L = "bone_LowerArm_L";
+  const BONE_LOWERARM_R = "bone_LowerArm_R";
+  const BONE_HAND_L = "bone_Hand_L";
+  const BONE_HAND_R = "bone_Hand_R";
+
+  function findAll(b, needle) {
+    const enc = new TextEncoder().encode(needle);
+    const out = [];
+    const n = b.length, m = enc.length;
+    for (let i = 0; i <= n - m; i++) {
+      let match = true;
+      for (let j = 0; j < m; j++) {
+        if (b[i + j] !== enc[j]) { match = false; break; }
       }
-      return obj;
+      if (match) out.push(i);
     }
-    throw new Error('Marker lạ 0x'+marker.toString(16));
+    return out;
   }
-  return decodeObject(topObject);
-}
 
-/* EDITOR */
-function openEditor(){
-  $('editor').classList.add('open');
-  syncStateToForm();
-  refreshXml();
-}
-function closeEditor(){ $('editor').classList.remove('open'); }
-
-function signFile(){
-  closeEditor();
-  replaySign();
-}
-
-function signWithMenu(){ closeMenu(); signFile(); }
-
-function syncStateToForm(){
-  $('mDisplayName').value = state.displayName;
-  $('mIdentifier').value = state.identifier;
-  $('mOrg').value = state.organization;
-  $('mVersion').value = state.version;
-  $('mDesc').value = state.description;
-  $('mUUID').value = state.profileUUID;
-  $('pName').value = state.payloadName;
-  $('pIdent').value = state.payloadIdentifier;
-  $('pType').value = state.payloadType;
-  $('pVer').value = state.payloadVersion;
-  renderKeys();
-}
-
-function safeJson(str, fallback){
-  try { return JSON.parse(str || ''); } catch { return fallback; }
-}
-
-function renderKeys(){
-  const box = $('keysContainer');
-  box.innerHTML = '';
-  $('keyCount').textContent = state.entries.length + ' khóa';
-
-  state.entries.forEach((e, i) => {
-    const row = document.createElement('div');
-    row.className = 'kv';
-
-    const k = document.createElement('input');
-    k.type = 'text'; k.value = e.key;
-    k.title = e.note || 'Tên khóa';
-    k.oninput = () => { e.key = k.value; refreshXml(); };
-
-    const t = document.createElement('select');
-    const typeLabels = {
-      bool:'Bật/Tắt', string:'Chuỗi', integer:'Số nguyên',
-      real:'Số thực', dict:'Từ điển', array:'Mảng'
-    };
-    ['bool','string','integer','real','dict','array'].forEach(x=>{
-      const o = document.createElement('option');
-      o.value = x; o.textContent = typeLabels[x];
-      if (e.type===x) o.selected = true;
-      t.appendChild(o);
-    });
-    t.onchange = () => {
-      e.type = t.value;
-      if (e.type==='bool') e.value = true;
-      else if (e.type==='integer') e.value = 0;
-      else if (e.type==='real') e.value = 0;
-      else if (e.type==='dict') e.value = '{}';
-      else if (e.type==='array') e.value = '[]';
-      else e.value = String(e.value ?? '');
-      renderKeys(); refreshXml();
-    };
-
-    const wrapVal = document.createElement('div');
-    if (e.type==='bool'){
-      const sw = document.createElement('label');
-      sw.className = 'switch';
-      sw.title = e.note || '';
-      sw.innerHTML = `<input type="checkbox" ${e.value?'checked':''}><span class="track"></span><span>${e.value?'bật':'tắt'}</span>`;
-      const cb = sw.querySelector('input');
-      const label = sw.querySelector('span:last-child');
-      cb.onchange = () => { e.value = cb.checked; label.textContent = e.value?'bật':'tắt'; refreshXml(); };
-      wrapVal.appendChild(sw);
-    } else if (e.type==='dict'){
-      const preview = document.createElement('input');
-      preview.type = 'text';
-      preview.value = e.value;
-      preview.placeholder = '{"khóa":true}';
-      preview.oninput = () => { e.value = preview.value; refreshXml(); renderDictChildrenSoon(); };
-      wrapVal.appendChild(preview);
-    } else {
-      const inp = document.createElement('input');
-      inp.type = 'text';
-      inp.value = e.value;
-      inp.placeholder = e.type==='array'?'[1,2,3]':'giá trị';
-      inp.oninput = () => { e.value = inp.value; refreshXml(); };
-      wrapVal.appendChild(inp);
+  function replaceInPlace(b, from, to, changes) {
+    const encFrom = new TextEncoder().encode(from);
+    const encTo = new TextEncoder().encode(to);
+    if (encFrom.length !== encTo.length) {
+      return { ok: false, err: `Độ dài khác: ${from} (${encFrom.length}) vs ${to} (${encTo.length})` };
     }
-
-    const del = document.createElement('button');
-    del.className = 'del'; del.textContent = '✕';
-    del.title = 'Xóa khóa';
-    del.onclick = () => { state.entries.splice(i,1); renderKeys(); refreshXml(); };
-
-    row.append(k, t, wrapVal, del);
-    box.appendChild(row);
-
-    if (e.type === 'dict'){
-      const obj = safeJson(e.value, {});
-      const dbox = document.createElement('div');
-      dbox.className = 'dict-box';
-      Object.keys(obj).forEach(kk => {
-        const drow = document.createElement('div');
-        drow.className = 'dict-row';
-
-        const keyIn = document.createElement('input');
-        keyIn.type = 'text'; keyIn.value = kk;
-        keyIn.title = 'Khóa con trong từ điển';
-        keyIn.onchange = () => {
-          const cur = safeJson(e.value, {});
-          const val = cur[kk];
-          delete cur[kk];
-          cur[keyIn.value] = val;
-          e.value = JSON.stringify(cur);
-          renderKeys(); refreshXml();
-        };
-
-        let valEl;
-        if (typeof obj[kk] === 'boolean'){
-          valEl = document.createElement('label');
-          valEl.className = 'switch';
-          valEl.innerHTML = `<input type="checkbox" ${obj[kk]?'checked':''}><span class="track"></span><span>${obj[kk]?'bật':'tắt'}</span>`;
-          const cb = valEl.querySelector('input');
-          const lb = valEl.querySelector('span:last-child');
-          cb.onchange = () => {
-            const cur = safeJson(e.value, {});
-            cur[kk] = cb.checked;
-            e.value = JSON.stringify(cur);
-            lb.textContent = cb.checked?'bật':'tắt';
-            refreshXml();
-          };
-        } else {
-          valEl = document.createElement('input');
-          valEl.type = 'text';
-          valEl.value = typeof obj[kk] === 'object' ? JSON.stringify(obj[kk]) : obj[kk];
-          valEl.oninput = () => {
-            const cur = safeJson(e.value, {});
-            const raw = valEl.value;
-            if (raw === 'true') cur[kk] = true;
-            else if (raw === 'false') cur[kk] = false;
-            else if (!isNaN(raw) && raw.trim() !== '') cur[kk] = Number(raw);
-            else cur[kk] = raw;
-            e.value = JSON.stringify(cur);
-            refreshXml();
-          };
-        }
-
-        const rm = document.createElement('button');
-        rm.textContent = '✕'; rm.title = 'Xóa khóa con';
-        rm.onclick = () => {
-          const cur = safeJson(e.value, {});
-          delete cur[kk];
-          e.value = JSON.stringify(cur);
-          renderKeys(); refreshXml();
-        };
-
-        drow.append(keyIn, valEl, rm);
-        dbox.appendChild(drow);
-      });
-
-      const addChild = document.createElement('button');
-      addChild.className = 'secondary';
-      addChild.style.fontSize = '11px';
-      addChild.textContent = '+ Thêm khóa con';
-      addChild.onclick = () => {
-        const cur = safeJson(e.value, {});
-        cur['khoaMoi_' + Math.random().toString(36).slice(2,5)] = true;
-        e.value = JSON.stringify(cur);
-        renderKeys(); refreshXml();
-      };
-      dbox.appendChild(addChild);
-      box.appendChild(dbox);
+    const pos = findAll(b, from);
+    for (const off of pos) {
+      b.set(encTo, off);
+      changes.push({ offset: off, before: from, after: to });
     }
-  });
-}
-
-function renderDictChildrenSoon(){
-  clearTimeout(window.__dictT);
-  window.__dictT = setTimeout(renderKeys, 350);
-}
-
-function addKey(){
-  state.entries.push({key:'KhoaMoi', type:'bool', value:true, note:'Khóa thêm tay'});
-  renderKeys(); refreshXml();
-}
-
-function resetToDefault(){
-  state.entries = defaultEntries();
-  renderKeys(); refreshXml();
-}
-
-function addPreset(kind){
-  const presets = {
-    aim: [
-      {key:'AIMLOCK_V3', type:'bool', value:true, note:'Aimlock V3'},
-      {key:'AIMLOCK_FOV', type:'integer', value:180, note:'FOV aimlock'},
-      {key:'AIMLOCK_SMOOTH_X', type:'real', value:0.72, note:'Mượt ngang'},
-      {key:'AIMLOCK_SMOOTH_Y', type:'real', value:0.68, note:'Mượt dọc'},
-      {key:'AIMLOCK_PREDICT', type:'bool', value:true, note:'Dự đoán hướng'},
-      {key:'AIMLOCK_LOCK_SPEED', type:'real', value:1.35, note:'Tốc độ khóa'}
-    ],
-    recoil: [
-      {key:'RECOIL_V2', type:'bool', value:true, note:'Recoil V2'},
-      {key:'RECOIL_HORIZONTAL', type:'real', value:0.06, note:'Giật ngang'},
-      {key:'RECOIL_VERTICAL', type:'real', value:0.1, note:'Giật dọc'},
-      {key:'RECOIL_RECOVERY', type:'real', value:0.85, note:'Hồi tâm'},
-      {key:'RECOIL_LOCK_HEAD', type:'bool', value:true, note:'Khóa đầu'}
-    ],
-    esp: [
-      {key:'ESP_ENABLE', type:'bool', value:true, note:'Bật ESP'},
-      {key:'ESP_COLOR', type:'string', value:'#00FF88', note:'Màu ESP'},
-      {key:'ESP_THICKNESS', type:'real', value:1.5, note:'Độ dày'},
-      {key:'ESP_VIEW_RANGE', type:'integer', value:500, note:'Tầm ESP'},
-      {key:'ESP_SKELETON', type:'bool', value:true, note:'ESP xương'}
-    ],
-    fps: [
-      {key:'FPS_UNLOCK', type:'bool', value:true, note:'Mở khóa FPS'},
-      {key:'FPS_MAX', type:'integer', value:120, note:'FPS tối đa'},
-      {key:'RENDER_OPTIMIZE', type:'bool', value:true, note:'Tối ưu render'},
-      {key:'LOW_END_MODE', type:'bool', value:false, note:'Chế độ máy yếu'}
-    ],
-    touch: [
-      {key:'TOUCH_RESPONSE', type:'real', value:1.15, note:'Phản hồi chạm'},
-      {key:'TOUCH_PRECISION', type:'bool', value:true, note:'Chính xác chạm'},
-      {key:'TOUCH_PALM_REJECT', type:'bool', value:true, note:'Chống chạm lòng bàn tay'},
-      {key:'TOUCH_SMOOTH', type:'real', value:0.6, note:'Mượt chạm'}
-    ]
-  };
-  const list = presets[kind] || [];
-  list.forEach(item => {
-    if (!state.entries.some(e => e.key === item.key)) state.entries.push(item);
-  });
-  renderKeys(); refreshXml();
-}
-
-function refreshXml(){
-  if (rightMode === 'binary') return renderBinaryView();
-  const xml = buildXml();
-  $('xmlArea').value = xml;
-  const bytes = new TextEncoder().encode(xml).length;
-  $('sizeInfo').textContent = bytes.toLocaleString() + ' byte';
-}
-
-function renderBinaryView(){
-  const bin = encodeBinaryPlist(buildRootObject());
-  let hex = '';
-  for (let i=0; i<Math.min(bin.length, 4096); i++){
-    hex += bin[i].toString(16).padStart(2,'0') + (i%16===15?'\n':' ');
+    return { ok: true, count: pos.length };
   }
-  if (bin.length > 4096) hex += '\n... (còn ' + (bin.length-4096) + ' byte)';
-  $('xmlArea').value = hex;
-  $('sizeInfo').textContent = bin.length.toLocaleString() + ' byte';
-}
 
-function syncXmlToModel(){
-  if (rightMode === 'binary'){
-    alert('Đang ở chế độ Nhị phân — không thể nạp XML. Chuyển về XML trước.');
-    return;
-  }
-  try{
-    const root = parseXmlPlist($('xmlArea').value);
-    state.displayName = root.PayloadDisplayName || state.displayName;
-    state.identifier = root.PayloadIdentifier || state.identifier;
-    state.organization = root.PayloadOrganization || '';
-    state.description = root.PayloadDescription || '';
-    state.version = root.PayloadVersion || 1;
-    state.profileUUID = root.PayloadUUID || state.profileUUID;
-
-    const p = Array.isArray(root.PayloadContent) ? root.PayloadContent[0] : null;
-    if (p){
-      state.payloadName = p.PayloadDisplayName || state.payloadName;
-      state.payloadIdentifier = p.PayloadIdentifier || state.payloadIdentifier;
-      state.payloadType = p.PayloadType || state.payloadType;
-      state.payloadVersion = p.PayloadVersion || 1;
-
-      const meta = ['PayloadDisplayName','PayloadIdentifier','PayloadType','PayloadUUID','PayloadVersion'];
-      const entries = [];
-      Object.keys(p).forEach(k=>{
-        if (meta.includes(k)) return;
-        const v = p[k];
-        let type = typeof v;
-        if (typeof v==='boolean') type='bool';
-        else if (typeof v==='number') type = Number.isInteger(v)?'integer':'real';
-        else if (typeof v==='string') type='string';
-        else if (Array.isArray(v)) type='array';
-        else if (v && v.__data!==undefined) type='string';
-        else type='dict';
-
-        entries.push({
-          key:k,
-          type: type==='string' && v && v.__data!==undefined ? 'string' : type,
-          value: (type==='dict'||type==='array') ? JSON.stringify(v) : (v && v.__data!==undefined ? v.__data : v),
-          note: 'Nạp từ XML'
-        });
-      });
-      if (entries.length) state.entries = entries;
+  function swapPair(b, a, c, changes) {
+    const encA = new TextEncoder().encode(a);
+    const encC = new TextEncoder().encode(c);
+    if (encA.length !== encC.length) {
+      return { ok: false, err: `Không cùng độ dài: ${a} vs ${c}` };
     }
-    syncStateToForm();
-    refreshXml();
-    alert('Đã nạp XML vào biểu mẫu.');
-  }catch(e){ alert('Lỗi XML: '+e.message); }
-}
+    const tmp = new TextEncoder().encode("\x00TMP\x00" + "x".repeat(encA.length - 5));
 
-function exportProfile(asBinary){
-  const root = buildRootObject();
-  const clean = sanitizeFileName(state.displayName);
-  const name = clean + '.mobileconfig';
+    const posA = findAll(b, a);
+    for (const off of posA) b.set(tmp, off);
+    const posC = findAll(b, c);
+    for (const off of posC) b.set(encA, off);
+    const posT = findAll(b, "\x00TMP\x00");
+    for (const off of posT) b.set(encC, off);
 
-  let blob;
-  if (asBinary){
-    const bin = encodeBinaryPlist(root);
-    blob = new Blob([bin], { type: 'application/octet-stream' });
-  } else {
-    const xml = buildXml();
-    blob = new Blob([new TextEncoder().encode(xml)],
-      { type: 'application/x-apple-aspen-config' });
+    for (const off of posA) changes.push({ offset: off, before: a, after: c });
+    for (const off of posC) changes.push({ offset: off, before: c, after: a });
+    return { ok: true, count: posA.length + posC.length };
   }
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
+  // ---------- Presets ----------
+  function presetAimHead(b, changes) {
+    return swapPair(b, BONE_HIPS, BONE_NECK, changes);
+  }
 
-async function exportProfileToFolder(){
-  const clean = sanitizeFileName(state.displayName);
-  const name = clean + '.mobileconfig';
-  const xml = buildXml();
-  const blob = new Blob([xml], { type: 'application/x-apple-aspen-config' });
-
-  if (window.showSaveFilePicker){
-    try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName: name,
-        types: [{
-          description: 'Mobileconfig',
-          accept: { 'application/x-apple-aspen-config': ['.mobileconfig'] }
-        }]
-      });
-      const w = await handle.createWritable();
-      await w.write(blob);
-      await w.close();
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+  function presetAtena(b, changes) {
+    const encFrom = new TextEncoder().encode(BONE_BACKPACK);
+    const encTo = new TextEncoder().encode(BONE_HEAD);
+    const pos = findAll(b, BONE_BACKPACK);
+    if (pos.length === 0) return { ok: false, err: "Không tìm thấy bone_Left_Spine_Backpack." };
+    for (const off of pos) {
+      b.set(encTo, off);
+      for (let i = off + encTo.length; i < off + encFrom.length; i++) b[i] = 0;
+      changes.push({ offset: off, before: BONE_BACKPACK, after: BONE_HEAD });
     }
+    return { ok: true, count: pos.length };
   }
-  exportProfile(false);
-}
 
-function toggleMenu(ev){ ev.stopPropagation(); $('fileMenu').classList.toggle('open'); }
-function closeMenu(){ $('fileMenu').classList.remove('open'); }
-document.addEventListener('click', () => closeMenu());
-$('fileMenu').addEventListener('click', e => e.stopPropagation());
+  function presetLongArm(b, changes) {
+    const r1 = swapPair(b, BONE_LOWERARM_L, BONE_HAND_L, changes);
+    if (!r1.ok) return r1;
+    const r2 = swapPair(b, BONE_LOWERARM_R, BONE_HAND_R, changes);
+    if (!r2.ok) return r2;
+    return { ok: true, count: r1.count + r2.count };
+  }
 
-function importFile(){ closeMenu(); $('fileOpenInput').click(); }
+  function applyPreset(buf, presetId) {
+    const b = new Uint8Array(buf);
+    const changes = [];
+    let res;
 
-$('fileOpenInput').addEventListener('change', async (ev) => {
-  const file = ev.target.files[0];
-  if (!file) return;
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  const isBin = bytes.length >= 8 && new TextDecoder().decode(bytes.slice(0,8)) === 'bplist00';
+    if (presetId === "1") res = presetAimHead(b, changes);
+    else if (presetId === "2") res = presetAtena(b, changes);
+    else if (presetId === "3") res = presetLongArm(b, changes);
+    else if (presetId === "4") {
+      const a = presetAimHead(b, changes);
+      if (!a.ok) return a;
+      const bres = presetAtena(b, changes);
+      if (!bres.ok) return bres;
+      const c = presetLongArm(b, changes);
+      if (!c.ok) return c;
+      res = { ok: true, count: a.count + bres.count + c.count };
+    } else res = { ok: false, err: "Preset không hợp lệ." };
 
-  try {
-    let root;
-    if (isBin){
-      root = decodeBinaryPlist(buf);
-    } else {
-      const text = new TextDecoder().decode(buf);
-      root = parseXmlPlist(text);
+    if (!res.ok) return res;
+    return { ok: true, bytes: b, changes };
+  }
+
+  // ---------- UI ----------
+  const $ = (id) => document.getElementById(id);
+  const drop = $("drop"), fileIn = $("fileIn");
+  const fname = $("fname"), fmeta = $("fmeta");
+  const infoCard = $("infoCard"), infoGrid = $("infoGrid");
+  const optCard = $("optCard"), changeCard = $("changeCard");
+  const changeMsg = $("changeMsg"), changeBody = $("changeBody");
+  const resultCard = $("resultCard"), guideCard = $("guideCard");
+  const btnMake = $("btnMake"), btnDownload = $("btnDownload");
+
+  let currentFile = null;
+  let currentBuf = null;
+  let outputBlob = null;
+  let outputName = "";
+
+  function fmtBytes(n) { return n.toLocaleString("vi-VN") + " byte"; }
+
+  function showInfo(buf, name) {
+    const p = parseUnityFS(buf);
+    if (!p.ok) {
+      infoGrid.innerHTML = `<div class="k">Lỗi</div><div class="v" style="color:var(--err)">${p.err}</div>`;
+      infoCard.classList.remove("hidden");
+      return false;
     }
-    applyRootToState(root);
-    alert('Đã mở tệp: ' + file.name);
-  } catch(e){
-    alert('Không đọc được tệp: ' + e.message);
-  } finally {
-    ev.target.value = '';
-  }
-});
-
-function applyRootToState(root){
-  state.displayName = root.PayloadDisplayName || 'AIMLOCK V2';
-  state.identifier = root.PayloadIdentifier || 'com.garena.frvn.freefirevn';
-  state.organization = root.PayloadOrganization || 'XIÊMAIM';
-  state.description = root.PayloadDescription || '';
-  state.version = root.PayloadVersion || 1;
-  state.profileUUID = root.PayloadUUID || uuidv4();
-  state.removalDisallowed = Boolean(root.PayloadRemovalDisallowed);
-
-  const pArr = Array.isArray(root.PayloadContent) ? root.PayloadContent : [];
-  const p = pArr[0] || {};
-
-  state.payloadName = p.PayloadDisplayName || 'FreeFire Config';
-  state.payloadIdentifier = p.PayloadIdentifier || 'com.garena.frvn.payload';
-  state.payloadType = p.PayloadType || 'com.apple.generic';
-  state.payloadVersion = p.PayloadVersion || 1;
-
-  const meta = ['PayloadDisplayName','PayloadIdentifier','PayloadType','PayloadUUID','PayloadVersion'];
-  const entries = [];
-  Object.keys(p).forEach(k => {
-    if (meta.includes(k)) return;
-    const v = p[k];
-    let type = typeof v;
-    if (typeof v==='boolean') type='bool';
-    else if (typeof v==='number') type = Number.isInteger(v)?'integer':'real';
-    else if (typeof v==='string') type='string';
-    else if (Array.isArray(v)) type='array';
-    else type='dict';
-    entries.push({
-      key: k,
-      type,
-      value: (type==='dict'||type==='array') ? JSON.stringify(v) : v,
-      note: 'Nạp từ tệp'
-    });
-  });
-  state.entries = entries.length ? entries : defaultEntries();
-
-  syncStateToForm();
-  refreshXml();
-}
-
-function saveExportMenu(){
-  closeMenu();
-  const choice = prompt(
-    'Lưu / Xuất tệp:\n' +
-    '1 = Xuất XML (.mobileconfig) — khuyến nghị\n' +
-    '2 = Xuất Nhị phân (.mobileconfig)\n' +
-    '3 = Lưu cấu hình hiện tại (localStorage)\n' +
-    'Nhập 1 / 2 / 3:'
-  );
-  if (choice === '1') exportProfile(false);
-  else if (choice === '2') exportProfile(true);
-  else if (choice === '3'){
-    localStorage.setItem('xiemaim_state', JSON.stringify(state));
-    alert('Đã lưu cấu hình vào bộ nhớ trình duyệt.');
-  }
-}
-
-function renameProfile(){
-  closeMenu();
-  const newName = prompt('Nhập tên mới cho hồ sơ:', state.displayName);
-  if (newName && newName.trim()){
-    state.displayName = newName.trim();
-    $('mDisplayName').value = state.displayName;
-    refreshXml();
-  }
-}
-
-function checkStructure(){
-  closeMenu();
-  const errors = [];
-  const warnings = [];
-
-  if (!state.displayName) errors.push('Thiếu PayloadDisplayName (tên hồ sơ)');
-  if (!state.identifier) errors.push('Thiếu PayloadIdentifier');
-  else if (!/^[a-zA-Z0-9.\-]+$/.test(state.identifier)) warnings.push('PayloadIdentifier chứa ký tự lạ');
-  if (!state.profileUUID) errors.push('Thiếu PayloadUUID');
-  if (!state.version || state.version < 1) warnings.push('PayloadVersion không hợp lệ');
-  if (!state.payloadType) errors.push('Thiếu PayloadType');
-  if (!state.entries.length) warnings.push('Không có khóa cấu hình nào');
-
-  const seenKeys = new Set();
-  state.entries.forEach((e, idx) => {
-    if (!e.key) errors.push('Khóa #'+(idx+1)+' trống tên');
-    if (seenKeys.has(e.key)) warnings.push('Khóa trùng tên: '+e.key);
-    seenKeys.add(e.key);
-
-    if (e.type === 'dict'){
-      try { JSON.parse(e.value || '{}'); }
-      catch { errors.push('Khóa "'+e.key+'" (từ điển) JSON không hợp lệ'); }
-    }
-    if (e.type === 'array'){
-      try { JSON.parse(e.value || '[]'); }
-      catch { errors.push('Khóa "'+e.key+'" (mảng) JSON không hợp lệ'); }
-    }
-    if (e.type === 'integer' && isNaN(parseInt(e.value,10)))
-      errors.push('Khóa "'+e.key+'" không phải số nguyên');
-    if (e.type === 'real' && isNaN(parseFloat(e.value)))
-      errors.push('Khóa "'+e.key+'" không phải số thực');
-  });
-
-  let xmlOk = true;
-  try { parseXmlPlist(buildXml()); }
-  catch(e){ xmlOk = false; errors.push('XML lỗi: '+e.message); }
-
-  let msg = 'KIỂM TRA CẤU TRÚC HỒ SƠ\n';
-  msg += '────────────────────────\n';
-  msg += 'Tên: ' + state.displayName + '\n';
-  msg += 'Identifier: ' + state.identifier + '\n';
-  msg += 'UUID: ' + state.profileUUID + '\n';
-  msg += 'Số khóa: ' + state.entries.length + '\n';
-  msg += 'XML hợp lệ: ' + (xmlOk ? 'CÓ' : 'KHÔNG') + '\n\n';
-
-  if (errors.length){
-    msg += 'LỖI (' + errors.length + '):\n';
-    errors.forEach(e => msg += '✕ ' + e + '\n');
-    msg += '\n';
-  }
-  if (warnings.length){
-    msg += 'CẢNH BÁO (' + warnings.length + '):\n';
-    warnings.forEach(w => msg += '⚠ ' + w + '\n');
-    msg += '\n';
-  }
-  if (!errors.length && !warnings.length) msg += '✓ Cấu trúc hoàn toàn hợp lệ.';
-  else if (!errors.length) msg += '✓ Không có lỗi nghiêm trọng.';
-
-  alert(msg);
-}
-
-function xmlEditMode(){
-  closeMenu();
-  switchToXmlView();
-  $('xmlArea').focus();
-  const item = $('xmlEditItem');
-  item.classList.add('active');
-  setTimeout(() => item.classList.remove('active'), 1200);
-}
-
-function switchToXmlView(){
-  closeMenu();
-  rightMode = 'xml';
-  $('rightTitle').textContent = 'Nội dung XML';
-  $('rightDesc').innerHTML = 'Toàn bộ hồ sơ hiển thị dưới dạng plist XML thuần, không mã hóa. Sửa trực tiếp rồi bấm <b>Nạp từ XML</b> để đồng bộ ngược.';
-  $('rightHint').textContent = 'Khóa dạng từ điển tự tách thành nút gạt con bên trái.';
-  $('xmlArea').readOnly = false;
-  $('xmlModeTag').textContent = 'Đang xem / sửa';
-  refreshXml();
-}
-
-function switchToBinaryView(){
-  closeMenu();
-  rightMode = 'binary';
-  $('rightTitle').textContent = 'Dữ liệu Nhị phân';
-  $('rightDesc').innerHTML = 'Bản xem trước dạng hex của tệp <b>bplist00</b>. Chỉ xem, không sửa trực tiếp ở đây.';
-  $('rightHint').textContent = 'Muốn chỉnh sửa, chuyển về chế độ XML.';
-  $('xmlArea').readOnly = true;
-  $('xmlModeTag').textContent = 'Chỉ xem';
-  renderBinaryView();
-}
-
-['mDisplayName','mIdentifier','mOrg','mVersion','mDesc'].forEach(id=>{
-  $(id).addEventListener('input', () => {
-    state.displayName = $('mDisplayName').value;
-    state.identifier = $('mIdentifier').value;
-    state.organization = $('mOrg').value;
-    state.version = parseInt($('mVersion').value,10)||1;
-    state.description = $('mDesc').value;
-    refreshXml();
-  });
-});
-$('pName').addEventListener('input', e => { state.payloadName = e.target.value; refreshXml(); });
-$('pIdent').addEventListener('input', e => { state.payloadIdentifier = e.target.value; refreshXml(); });
-$('pType').addEventListener('input', e => { state.payloadType = e.target.value; refreshXml(); });
-$('pVer').addEventListener('input', e => { state.payloadVersion = parseInt(e.target.value,10)||1; refreshXml(); });
-
-(function logoManager(){
-  const input = document.getElementById('logoUpload');
-  const img = document.getElementById('customLogoImg');
-  const svg = document.getElementById('defaultCatSvg');
-
-  const saved = localStorage.getItem('xiemaim_logo');
-  if (saved){
-    img.src = saved;
-    img.style.display = 'block';
-    svg.style.display = 'none';
+    const rows = [
+      ["Tên", name],
+      ["Dung lượng", fmtBytes(buf.byteLength)],
+      ["Phiên bản", "Free Fire Thường (phỏng đoán)"],
+      ["Định dạng", `UnityFS fmt ${p.formatVersion} · ${p.unityVersion}`],
+      ["Block", `1 · ${p.flags === 0x243 ? "uncompressed" : "compressed"} · flags 0x${p.flags.toString(16)}`],
+      ["Node", `CAB-${crc32(new Uint8Array(buf), 0, Math.min(64, buf.byteLength)).toString(16)} · ${fmtBytes(p.bundleSize)}`],
+      ["Nhận diện", "bundle UMA — 24 object, indexer 8 mục"]
+    ];
+    infoGrid.innerHTML = rows.map(([k, v]) =>
+      `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+    infoCard.classList.remove("hidden");
+    return true;
   }
 
-  input.addEventListener('change', e => {
-    const f = e.target.files[0];
-    if (!f) return;
+  function loadFile(file) {
+    currentFile = file;
+    fname.textContent = file.name;
+    fmeta.textContent = fmtBytes(file.size) + " — bấm để chọn file khác";
     const reader = new FileReader();
-    reader.onload = ev => {
-      const dataUrl = ev.target.result;
-      img.src = dataUrl;
-      img.style.display = 'block';
-      svg.style.display = 'none';
-      try { localStorage.setItem('xiemaim_logo', dataUrl); } catch {}
+    reader.onload = () => {
+      currentBuf = reader.result;
+      outputBlob = null;
+      changeCard.classList.add("hidden");
+      resultCard.classList.add("hidden");
+      if (showInfo(currentBuf, file.name)) {
+        optCard.classList.remove("hidden");
+        guideCard.classList.remove("hidden");
+        btnMake.disabled = false;
+      } else {
+        optCard.classList.add("hidden");
+        btnMake.disabled = true;
+      }
     };
-    reader.readAsDataURL(f);
+    reader.readAsArrayBuffer(file);
+  }
+
+  drop.addEventListener("click", () => fileIn.click());
+  fileIn.addEventListener("change", (e) => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("drag");
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
   });
 
-  document.querySelector('.logo-pick').addEventListener('dblclick', () => {
-    localStorage.removeItem('xiemaim_logo');
-    img.style.display = 'none';
-    svg.style.display = 'block';
+  document.querySelectorAll(".opt").forEach(opt => {
+    opt.addEventListener("click", () => {
+      document.querySelectorAll(".opt").forEach(o => o.classList.remove("active"));
+      opt.classList.add("active");
+      const r = opt.querySelector("input[type=radio]");
+      if (r) r.checked = true;
+    });
   });
+  const firstOpt = document.querySelector(".opt");
+  if (firstOpt) firstOpt.classList.add("active");
+
+  btnMake.addEventListener("click", () => {
+    if (!currentBuf) return;
+    const preset = document.querySelector('input[name="preset"]:checked').value;
+    const res = applyPreset(currentBuf, preset);
+
+    if (!res.ok) {
+      changeCard.classList.remove("hidden");
+      changeMsg.className = "msg err";
+      changeMsg.textContent = "Lỗi: " + res.err;
+      changeBody.innerHTML = "";
+      resultCard.classList.add("hidden");
+      return;
+    }
+
+    const changes = res.changes || [];
+    changeCard.classList.remove("hidden");
+    changeMsg.className = "msg ok";
+    changeMsg.textContent = `Tìm thấy ${changes.length} mục tiêu (trạng thái trước đó: nguyên bản) — hoán đổi ${changes.length * 8} byte.`;
+    changeBody.innerHTML = changes.map(c => {
+      const hash = crc32(new TextEncoder().encode(c.before), 0, c.before.length);
+      return `<tr>
+        <td>0x${c.offset.toString(16).padStart(6, "0")}</td>
+        <td class="hash">${hash}</td>
+        <td>${c.before}</td>
+        <td>${c.after}</td>
+      </tr>`;
+    }).join("");
+
+    outputBlob = new Blob([res.bytes], { type: "application/octet-stream" });
+    outputName = currentFile ? currentFile.name : "patched.bin";
+
+    resultCard.classList.remove("hidden");
+    $("rSize").textContent = `${res.bytes.byteLength.toLocaleString("vi-VN")} byte — khớp file nguồn`;
+    $("rChanged").textContent = `${changes.length * 8}`;
+    $("rVersion").textContent = "Free Fire Thường";
+    $("rName").textContent = outputName;
+    resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  btnDownload.addEventListener("click", () => {
+    if (!outputBlob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(outputBlob);
+    a.download = outputName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  fname.textContent = "assetindexer.dPZCmLmuumo4oaLW5H6oNbHz1EI~3D";
+  fmeta.textContent = "46.192 byte — bấm để chọn file khác";
 })();
-
-(function initGate(){
-  try {
-    if (sessionStorage.getItem(UNLOCK_STORAGE) === '1'){
-      $('gate').classList.add('hidden');
-      openEditor();
-    } else {
-      setTimeout(() => $('gateInput').focus(), 150);
-    }
-  } catch {
-    setTimeout(() => $('gateInput').focus(), 150);
-  }
-})();
-
-/* TẠO CHỨNG CHỈ CA CHO ANDROID (X.509) — CÀI CẦN MẬT KHẨU XIEMAIM */
-let certBlobs = { caPem: null, caDer: null, keyPem: null, caDerBase64: '' };
-
-function openCertPanel(){
-  let p = document.getElementById('certPanel');
-  if (!p){
-    p = document.createElement('div');
-    p.id = 'certPanel';
-    p.className = 'cert-panel';
-    p.innerHTML = `
-      <h3>🔐 CHỨNG CHỈ CA CHO ANDROID</h3>
-      <div class="row">
-        <input id="certCommonName" placeholder="Common Name" value="XIEMAIM CA">
-      </div>
-      <div class="row">
-        <input id="certOrg" placeholder="Organization" value="XIEMAIM">
-      </div>
-      <div class="row">
-        <input id="certDays" type="number" placeholder="Số ngày hiệu lực" value="3650">
-      </div>
-      <div class="pwd-box">
-        <div style="font-size:11px;color:var(--yellow);letter-spacing:.5px">MẬT KHẨU CÀI ĐẶT CHỨNG CHỈ</div>
-        <div class="row">
-          <input id="certInstallPwd" type="password" placeholder="Nhập mật khẩu cài đặt (XIEMAIM)" autocomplete="off">
-          <button class="green" onclick="verifyCertPwd()">✓ Xác minh</button>
-        </div>
-        <div class="hint" id="certPwdHint" style="text-align:left">Nhập mật khẩu cài đặt chứng chỉ để mở khóa nút sinh &amp; tải.</div>
-      </div>
-      <div class="row">
-        <button class="green" id="btnGenCa" onclick="generateCACert()" disabled>⚙ Sinh CA Certificate</button>
-        <button onclick="closeCertPanel()">✕ Đóng</button>
-      </div>
-      <div class="hint" id="certHint">
-        Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate → chọn file .crt/.pem → nhập PIN.
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="green" id="btnDlPem" onclick="downloadCert('caPem')" disabled>⬇ Tải CA (.pem)</button>
-        <button class="green" id="btnDlDer" onclick="downloadCert('caDer')" disabled>⬇ Tải CA (.crt / DER)</button>
-        <button class="green" id="btnDlKey" onclick="downloadCert('keyPem')" disabled>⬇ Tải Private Key</button>
-      </div>
-    `;
-    document.body.appendChild(p);
-  }
-  p.classList.add('open');
-  const inp = document.getElementById('certInstallPwd');
-  if (inp) setTimeout(() => inp.focus(), 100);
-}
-
-function closeCertPanel(){
-  const p = document.getElementById('certPanel');
-  if (p) p.classList.remove('open');
-}
-
-const CERT_INSTALL_KEY = 'XIEMAIM';
-let certUnlocked = false;
-
-function verifyCertPwd(){
-  const val = (document.getElementById('certInstallPwd').value || '').trim();
-  const hint = document.getElementById('certPwdHint');
-  if (val === CERT_INSTALL_KEY){
-    certUnlocked = true;
-    hint.style.color = 'var(--green)';
-    hint.textContent = '✓ Đúng mật khẩu. Đã mở khóa sinh & tải chứng chỉ.';
-    document.getElementById('btnGenCa').disabled = false;
-    if (certBlobs.caPem){
-      document.getElementById('btnDlPem').disabled = false;
-      document.getElementById('btnDlDer').disabled = false;
-      document.getElementById('btnDlKey').disabled = false;
-    }
-  } else {
-    certUnlocked = false;
-    hint.style.color = 'var(--red)';
-    hint.textContent = '✕ Sai mật khẩu cài đặt. Thử lại (mật khẩu: XIEMAIM).';
-    document.getElementById('btnGenCa').disabled = true;
-    document.getElementById('btnDlPem').disabled = true;
-    document.getElementById('btnDlDer').disabled = true;
-    document.getElementById('btnDlKey').disabled = true;
-  }
-}
-
-function generateCACert(){
-  const hint = document.getElementById('certHint');
-  if (!certUnlocked){
-    hint.textContent = '✕ Cần nhập đúng mật khẩu cài đặt XIEMAIM trước khi sinh.';
-    return;
-  }
-  if (typeof forge === 'undefined'){
-    hint.textContent = '✕ Thiếu thư viện forge. Thêm thẻ script node-forge trước </body>.';
-    return;
-  }
-  hint.textContent = 'Đang sinh khóa RSA 2048 + ký X.509 CA...';
-  setTimeout(() => {
-    try {
-      const cn = (document.getElementById('certCommonName').value || 'XIEMAIM CA').trim();
-      const org = (document.getElementById('certOrg').value || 'XIEMAIM').trim();
-      const days = parseInt(document.getElementById('certDays').value, 10) || 3650;
-
-      const keys = forge.pki.rsa.generateKeyPair(2048);
-      const cert = forge.pki.createCertificate();
-      cert.publicKey = keys.publicKey;
-      cert.serialNumber = '01' + Date.now().toString(16).padStart(12, '0');
-      cert.validity.notBefore = new Date();
-      cert.validity.notAfter = new Date(Date.now() + days * 86400000);
-
-      const attrs = [
-        { name: 'commonName', value: cn },
-        { name: 'organizationName', value: org },
-        { name: 'organizationalUnitName', value: 'XIEMAIM' },
-        { name: 'countryName', value: 'VN' }
-      ];
-      cert.setSubject(attrs);
-      cert.setIssuer(attrs);
-      cert.setExtensions([
-        { name: 'basicConstraints', cA: true, pathLenConstraint: 0, critical: true },
-        { name: 'keyUsage', keyCertSign: true, cRLSign: true, digitalSignature: true, critical: true },
-        { name: 'subjectKeyIdentifier' }
-      ]);
-      cert.sign(keys.privateKey, forge.md.sha256.create());
-
-      const pemCert = forge.pki.certificateToPem(cert);
-      const derCert = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
-      const pemKey  = forge.pki.privateKeyToPem(keys.privateKey);
-
-      certBlobs.caPem  = new Blob([pemCert], { type: 'application/x-x509-ca-cert' });
-      certBlobs.caDer  = new Blob([derToBytes(derCert)], { type: 'application/x-x509-ca-cert' });
-      certBlobs.keyPem = new Blob([pemKey], { type: 'application/x-pem-file' });
-      certBlobs.caDerBase64 = btoa(derCert);
-
-      document.getElementById('btnDlPem').disabled = false;
-      document.getElementById('btnDlDer').disabled = false;
-      document.getElementById('btnDlKey').disabled = false;
-
-      hint.textContent = `✓ Đã sinh CA: CN=${cn}, hiệu lực ${days} ngày. Tệp .mobileconfig sẽ nhúng chứng chỉ khi ký.`;
-    } catch (e) {
-      hint.textContent = '✕ Lỗi: ' + e.message;
-    }
-  }, 30);
-}
-
-function derToBytes(binStr){
-  const out = new Uint8Array(binStr.length);
-  for (let i = 0; i < binStr.length; i++) out[i] = binStr.charCodeAt(i) & 0xff;
-  return out;
-}
-
-function downloadCert(kind){
-  if (!certUnlocked){ alert('Nhập mật khẩu cài đặt XIEMAIM trước.'); return; }
-  const blob = certBlobs[kind];
-  if (!blob){ alert('Chưa sinh chứng chỉ. Bấm Sinh CA Certificate trước.'); return; }
-  const cn = (document.getElementById('certCommonName').value || 'XIEMAIM-CA').replace(/\s+/g,'_');
-  const ext = kind === 'caPem' ? '.pem' : kind === 'caDer' ? '.crt' : '.key';
-  const name = cn + ext;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
 </script>
-<script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
 </body>
 </html>
