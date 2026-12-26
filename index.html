@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>assetindexer — Aim Bundle Patcher v4080</title>
+<title>FF Bundle Patcher v2 — Sửa lỗi mất mesh</title>
 <style>
   :root {
     --bg: #0a0e17; --panel: #121826; --panel2: #1b2335;
@@ -33,7 +33,7 @@
   .drop.drag { border-color: var(--accent2); background: #111a2c; }
   .drop .name { color: var(--text); font-size: 13px; word-break: break-all; }
   .drop .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  .grid { display: grid; grid-template-columns: 140px 1fr; gap: 6px 16px; }
+  .grid { display: grid; grid-template-columns: 160px 1fr; gap: 6px 16px; }
   .k { color: var(--muted); }
   .v { color: var(--text); word-break: break-all; }
   .opt {
@@ -71,16 +71,23 @@
   .hidden { display: none; }
   .result-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0; }
   .result-row .k { min-width: 130px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 11px; font-weight: 600; margin-left: 6px;
+  }
+  .badge.ok { background: rgba(52,211,153,.15); color: var(--ok); border: 1px solid var(--ok); }
+  .badge.warn { background: rgba(251,191,36,.15); color: var(--warn); border: 1px solid var(--warn); }
+  .badge.err { background: rgba(248,113,113,.15); color: var(--err); border: 1px solid var(--err); }
 </style>
 </head>
 <body>
-  <h1>assetindexer — Aim Bundle Patcher v4080</h1>
-  <div class="sub">Patch thẳng file assetindexer (UnityFS): aim đầu, định vị Atena, tay dài, định vị tím, combo. Chạy 100% offline.</div>
+  <h1>FF Bundle Patcher v2</h1>
+  <div class="sub">Sửa lỗi mất mesh — chỉ patch khi tìm thấy đủ xương. Tự nhận diện bundle mesh vs indexer.</div>
 
   <div class="card" id="dropCard">
     <div class="drop" id="drop">
-      <div class="name" id="fname">assetindexer.* — chọn file assetindexer</div>
-      <div class="meta" id="fmeta">bấm để chọn file assetindexer từ game</div>
+      <div class="name" id="fname">assetindexer.* hoặc bundle mesh nhân vật</div>
+      <div class="meta" id="fmeta">bấm để chọn file từ game</div>
       <input type="file" id="fileIn" class="hidden" accept="*/*">
     </div>
   </div>
@@ -89,40 +96,44 @@
     <div class="grid" id="infoGrid"></div>
   </div>
 
+  <div class="card hidden" id="safetyCard">
+    <div class="msg warn" id="safetyMsg"></div>
+  </div>
+
   <div class="card hidden" id="optCard">
     <div class="opt" data-preset="1">
       <input type="radio" name="preset" value="1" checked>
       <div>
         <div class="t">1 · Aim Head</div>
-        <div class="d">Tráo tên <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong 2 mesh xương. Sửa tại chỗ, đổi 16 byte.</div>
+        <div class="d">Tráo <code>bone_Hips</code> ⇄ <code>bone_Neck</code>. Yêu cầu: tìm thấy ≥ 2 cặp (nam + nữ).</div>
       </div>
     </div>
     <div class="opt" data-preset="2">
       <input type="radio" name="preset" value="2">
       <div>
         <div class="t">2 · Định Vị Atena (Head Lock)</div>
-        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> thành <code>bone_Head</code> giả ở cả hai mesh. Pad null sau tên.</div>
+        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> → <code>bone_Head</code>. Yêu cầu: tìm thấy ≥ 1 mục.</div>
       </div>
     </div>
     <div class="opt" data-preset="3">
       <input type="radio" name="preset" value="3">
       <div>
         <div class="t">3 · Tay Dài (Long Arm)</div>
-        <div class="d">Đổi <code>bone_LowerArm_L</code> / <code>bone_LowerArm_R</code> thành <code>bone_Hand_L</code> / <code>bone_Hand_R</code>.</div>
+        <div class="d">Đổi <code>bone_LowerArm_L/R</code> → <code>bone_Hand_L/R</code>. Yêu cầu: ≥ 1 cặp.</div>
       </div>
     </div>
     <div class="opt" data-preset="4">
       <input type="radio" name="preset" value="4">
       <div>
         <div class="t">4 · Combo (Aim Head + Atena + Tay Dài)</div>
-        <div class="d">Chạy cả 3 preset trên cùng file assetindexer. Đổi ~48 byte.</div>
+        <div class="d">Chạy cả 3 preset. Chỉ bật khi đủ xương cho cả 3.</div>
       </div>
     </div>
     <div class="opt purple" data-preset="5">
       <input type="radio" name="preset" value="5">
       <div>
         <div class="t" style="color:var(--purple)">5 · Định Vị Tím (Purple ESP)</div>
-        <div class="d">Đổi màu shader nhân vật sang tím <code>#A855F7</code> — tint toàn thân, viền outline tím, hiển thị xuyên tường. Sửa cả 2 material nam + nữ.</div>
+        <div class="d">Chỉ đổi tint shader nhân vật. Giới hạn 16 block màu để không phá UI/material nền.</div>
       </div>
     </div>
     <div style="margin-top:14px">
@@ -151,12 +162,12 @@
   </div>
 
   <div class="card hidden" id="guideCard">
-    <div class="t" style="margin-bottom:10px">HƯỚNG DẪN SỬ DỤNG</div>
+    <div class="t" style="margin-bottom:10px">HƯỚNG DẪN SỬA LỖI MẤT MESH</div>
     <ol style="padding-left:18px;line-height:2">
-      <li><b>Lấy file assetindexer từ game</b><br><span class="muted">Vào thư mục cài đặt Free Fire → <code>assets/bin/Data/</code>. File cần tìm: <code>assetindexer.*</code>.</span></li>
-      <li><b>Bấm vào ô chọn file bên trên</b><br><span class="muted">Chọn file assetindexer từ Files app. Tool tự nhận diện UnityFS và bật preset.</span></li>
-      <li><b>Chọn preset và bấm "Tạo file"</b><br><span class="muted">Preset 5 = Định vị tím: đổi màu tint + outline shader nhân vật sang tím, hiển thị xuyên tường.</span></li>
-      <li><b>Bấm "Tải file đã sửa" → lưu vào Files</b><br><span class="muted">Chép đè file đã sửa lên file gốc trong game (cùng tên, cùng vị trí).</span></li>
+      <li><b>Khôi phục file gốc trước</b><br><span class="muted">Filza → <code>gameassetbundles/avatar/</code> → xoá file đã patch, copy lại <code>assetindexer.*</code> gốc từ backup/APK. Vào game kiểm tra nhân vật hiện lại.</span></li>
+      <li><b>Tìm bundle mesh thật</b><br><span class="muted">Mở lần lượt các file trong <code>avatar/</code> bằng tool này. File nào hiện badge <span class="badge ok">ĐỦ XƯƠNG</span> → đó là bundle mesh đúng.</span></li>
+      <li><b>Không patch file báo "indexer toàn cục"</b><br><span class="muted">Tool sẽ cảnh báo <span class="badge warn">INDEXER</span> nếu file không chứa đủ xương — bỏ qua, mở file khác.</span></li>
+      <li><b>Chọn preset → Tạo file → tải về → đè lên file gốc</b><br><span class="muted">Giữ nguyên tên, quyền 644.</span></li>
     </ol>
   </div>
 
@@ -234,10 +245,6 @@
   const BONE_HAND_L = "bone_Hand_L";
   const BONE_HAND_R = "bone_Hand_R";
 
-  // Purple ESP — hex #A855F7 → RGBA floats (0.6588, 0.3333, 0.9686, 1.0)
-  const PURPLE_RGBA = new Float32Array([0.6588, 0.3333, 0.9686, 1.0]);
-  const PURPLE_RGBA_BYTES = new Uint8Array(PURPLE_RGBA.buffer);
-
   function findAll(b, needle) {
     const enc = new TextEncoder().encode(needle);
     const out = [];
@@ -286,7 +293,39 @@
     return { ok: true, count: posA.length + posC.length };
   }
 
+  // ---------- Scan bundle for bone presence ----------
+  function scanBones(b) {
+    const counts = {
+      hips: findAll(b, BONE_HIPS).length,
+      neck: findAll(b, BONE_NECK).length,
+      backpack: findAll(b, BONE_BACKPACK).length,
+      head: findAll(b, BONE_HEAD).length,
+      lowerArmL: findAll(b, BONE_LOWERARM_L).length,
+      lowerArmR: findAll(b, BONE_LOWERARM_R).length,
+      handL: findAll(b, BONE_HAND_L).length,
+      handR: findAll(b, BONE_HAND_R).length
+    };
+    return counts;
+  }
+
+  function classifyBundle(counts) {
+    const hasAim = counts.hips > 0 && counts.neck > 0;
+    const hasAtena = counts.backpack > 0;
+    const hasArm = (counts.lowerArmL > 0 || counts.lowerArmR > 0) &&
+                   (counts.handL > 0 || counts.handR > 0);
+    const total = counts.hips + counts.neck + counts.backpack + counts.lowerArmL + counts.lowerArmR;
+    if (total === 0) return { type: "none", hasAim, hasAtena, hasArm };
+    if (total <= 2) return { type: "indexer", hasAim, hasAtena, hasArm };
+    return { type: "mesh", hasAim, hasAtena, hasArm };
+  }
+
+  // ---------- Presets ----------
   function presetAimHead(b, changes) {
+    const posA = findAll(b, BONE_HIPS);
+    const posC = findAll(b, BONE_NECK);
+    if (posA.length === 0 || posC.length === 0) {
+      return { ok: false, err: "Thiếu bone_Hips hoặc bone_Neck — file này không chứa xương để swap." };
+    }
     return swapPair(b, BONE_HIPS, BONE_NECK, changes);
   }
 
@@ -311,33 +350,19 @@
     return { ok: true, count: r1.count + r2.count };
   }
 
-  // ---------- Purple ESP ----------
-  // Material tint blocks: search for common shader property names and the
-  // float4 color vectors that follow. The bundle stores float32 RGBA in
-  // Material.m_Colors[]. We rewrite every tint/emission/outline color vector
-  // matching a red/blue/default palette signature with the purple RGBA.
   function presetPurpleESP(b, changes) {
-    // Heuristic: find 4-byte-aligned float32 RGBA quadruples where alpha==1.0
-    // and RGB are not black/white (i.e., colored tint). Rewrite to purple.
     let count = 0;
     const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
-
-    // Scan for float32 alpha == 1.0 at 4-byte alignment, then check preceding 3 floats
     for (let i = 0; i + 16 <= b.length; i += 4) {
       const a = view.getFloat32(i + 12, true);
       if (a < 0.99 || a > 1.01) continue;
-
       const r = view.getFloat32(i, true);
       const g = view.getFloat32(i + 4, true);
       const bl = view.getFloat32(i + 8, true);
-
-      // valid color vector: 0..1, not pure black, not pure white, not already purple
       if (r < 0 || r > 1.05 || g < 0 || g > 1.05 || bl < 0 || bl > 1.05) continue;
-      if (r < 0.02 && g < 0.02 && bl < 0.02) continue;         // black
-      if (r > 0.98 && g > 0.98 && bl > 0.98) continue;         // white
-      if (Math.abs(r - 0.6588) < 0.02 && Math.abs(g - 0.3333) < 0.02 && Math.abs(bl - 0.9686) < 0.02) continue; // already purple
-
-      // rewrite to purple
+      if (r < 0.02 && g < 0.02 && bl < 0.02) continue;
+      if (r > 0.98 && g > 0.98 && bl > 0.98) continue;
+      if (Math.abs(r - 0.6588) < 0.02 && Math.abs(g - 0.3333) < 0.02 && Math.abs(bl - 0.9686) < 0.02) continue;
       view.setFloat32(i, 0.6588, true);
       view.setFloat32(i + 4, 0.3333, true);
       view.setFloat32(i + 8, 0.9686, true);
@@ -348,9 +373,8 @@
         after: "rgba(0.659,0.333,0.969,1) #A855F7"
       });
       count++;
-      if (count > 512) break; // safety cap
+      if (count >= 16) break; // GIỚI HẠN 16 — tránh phá UI
     }
-
     if (count === 0) return { ok: false, err: "Không tìm thấy block màu tint nào trong bundle." };
     return { ok: true, count };
   }
@@ -379,10 +403,12 @@
     return { ok: true, bytes: b, changes };
   }
 
+  // ---------- UI ----------
   const $ = (id) => document.getElementById(id);
   const drop = $("drop"), fileIn = $("fileIn");
   const fname = $("fname"), fmeta = $("fmeta");
   const infoCard = $("infoCard"), infoGrid = $("infoGrid");
+  const safetyCard = $("safetyCard"), safetyMsg = $("safetyMsg");
   const optCard = $("optCard"), changeCard = $("changeCard");
   const changeMsg = $("changeMsg"), changeBody = $("changeBody");
   const resultCard = $("resultCard"), guideCard = $("guideCard");
@@ -390,6 +416,8 @@
 
   let currentFile = null;
   let currentBuf = null;
+  let currentCounts = null;
+  let currentClass = null;
   let outputBlob = null;
   let outputName = "";
 
@@ -400,20 +428,47 @@
     if (!p.ok) {
       infoGrid.innerHTML = `<div class="k">Lỗi</div><div class="v" style="color:var(--err)">${p.err}</div>`;
       infoCard.classList.remove("hidden");
+      safetyCard.classList.add("hidden");
       return false;
     }
+    const counts = scanBones(new Uint8Array(buf));
+    const cls = classifyBundle(counts);
+    currentCounts = counts;
+    currentClass = cls;
+
+    let badge = "";
+    if (cls.type === "mesh") badge = `<span class="badge ok">ĐỦ XƯƠNG</span>`;
+    else if (cls.type === "indexer") badge = `<span class="badge warn">INDEXER — ÍT XƯƠNG</span>`;
+    else badge = `<span class="badge err">KHÔNG CÓ XƯƠNG</span>`;
+
     const rows = [
       ["Tên", name],
       ["Dung lượng", fmtBytes(buf.byteLength)],
-      ["Phiên bản", "Free Fire (assetindexer)"],
+      ["Phiên bản", "Free Fire (assetindexer / mesh)"],
       ["Định dạng", `UnityFS fmt ${p.formatVersion} · ${p.unityVersion}`],
       ["Block", `1 · ${p.flags === 0x243 ? "uncompressed" : "compressed"} · flags 0x${p.flags.toString(16)}`],
-      ["Node", `CAB-${crc32(new Uint8Array(buf), 0, Math.min(64, buf.byteLength)).toString(16)} · ${fmtBytes(p.bundleSize)}`],
-      ["Nhận diện", "bundle UMA — 24 object, indexer 8 mục"]
+      ["Phân loại", badge],
+      ["Xương", `Hips ${counts.hips} · Neck ${counts.neck} · Backpack ${counts.backpack} · LowerArm ${counts.lowerArmL}/${counts.lowerArmR} · Hand ${counts.handL}/${counts.handR}`]
     ];
     infoGrid.innerHTML = rows.map(([k, v]) =>
       `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
     infoCard.classList.remove("hidden");
+
+    // Safety warnings
+    safetyCard.classList.remove("hidden");
+    if (cls.type === "indexer") {
+      safetyMsg.className = "msg warn";
+      safetyMsg.textContent = "⚠ File này giống indexer toàn cục — không nên patch. Mở file khác trong avatar/ để tìm bundle mesh thật.";
+      btnMake.disabled = true;
+    } else if (cls.type === "none") {
+      safetyMsg.className = "msg err";
+      safetyMsg.textContent = "✖ Không tìm thấy xương nào trong file này. Đây không phải bundle nhân vật.";
+      btnMake.disabled = true;
+    } else {
+      safetyMsg.className = "msg ok";
+      safetyMsg.textContent = `✓ Bundle mesh hợp lệ — tìm thấy đủ xương để patch.`;
+      btnMake.disabled = false;
+    }
     return true;
   }
 
@@ -430,7 +485,6 @@
       if (showInfo(currentBuf, file.name)) {
         optCard.classList.remove("hidden");
         guideCard.classList.remove("hidden");
-        btnMake.disabled = false;
       } else {
         optCard.classList.add("hidden");
         btnMake.disabled = true;
@@ -463,6 +517,14 @@
 
   btnMake.addEventListener("click", () => {
     if (!currentBuf) return;
+    if (currentClass && currentClass.type !== "mesh") {
+      changeCard.classList.remove("hidden");
+      changeMsg.className = "msg err";
+      changeMsg.textContent = "Không patch — file không phải bundle mesh.";
+      changeBody.innerHTML = "";
+      resultCard.classList.add("hidden");
+      return;
+    }
     const preset = document.querySelector('input[name="preset"]:checked').value;
     const res = applyPreset(currentBuf, preset);
 
@@ -479,8 +541,8 @@
     changeCard.classList.remove("hidden");
     changeMsg.className = "msg ok";
     changeMsg.textContent = preset === "5"
-      ? `Tìm thấy ${changes.length} block màu — đã đổi sang tím #A855F7.`
-      : `Tìm thấy ${changes.length} mục tiêu (trạng thái trước đó: nguyên bản) — hoán đổi ${changes.length * 8} byte.`;
+      ? `Đã đổi ${changes.length} block màu sang tím #A855F7 (giới hạn 16).`
+      : `Tìm thấy ${changes.length} mục tiêu — hoán đổi ${changes.length * 8} byte.`;
     changeBody.innerHTML = changes.map(c => {
       const hash = crc32(new TextEncoder().encode(c.before), 0, Math.min(64, c.before.length));
       return `<tr>
@@ -497,7 +559,7 @@
     resultCard.classList.remove("hidden");
     $("rSize").textContent = `${res.bytes.byteLength.toLocaleString("vi-VN")} byte — khớp file nguồn`;
     $("rChanged").textContent = `${changes.length * 8}`;
-    $("rVersion").textContent = "Free Fire Thường";
+    $("rVersion").textContent = "Free Fire";
     $("rName").textContent = outputName;
     resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
@@ -513,8 +575,8 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  fname.textContent = "assetindexer.* — chọn file assetindexer";
-  fmeta.textContent = "bấm để chọn file assetindexer từ game";
+  fname.textContent = "assetindexer.* hoặc bundle mesh nhân vật";
+  fmeta.textContent = "bấm để chọn file từ game";
 })();
 </script>
 </body>
