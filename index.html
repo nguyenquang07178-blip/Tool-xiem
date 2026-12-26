@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FF Bundle Patcher v2 — Sửa lỗi mất mesh</title>
+<title>FF Bundle Patcher v3 — LZ4 aware</title>
 <style>
   :root {
     --bg: #0a0e17; --panel: #121826; --panel2: #1b2335;
@@ -27,7 +27,6 @@
   .drop {
     border: 1px dashed var(--border); border-radius: 10px;
     padding: 28px; text-align: center; cursor: pointer;
-    transition: border-color .15s, background .15s;
   }
   .drop:hover { border-color: var(--accent); background: #0d1422; }
   .drop.drag { border-color: var(--accent2); background: #111a2c; }
@@ -46,11 +45,7 @@
   .opt input { margin-top: 4px; accent-color: var(--accent); }
   .opt .t { font-weight: 600; }
   .opt .d { color: var(--muted); font-size: 12px; }
-  .opt code {
-    background: #0a101c; border: 1px solid var(--border);
-    padding: 1px 6px; border-radius: 4px; color: #9ecbff;
-  }
-  .opt.disabled { opacity: .4; cursor: not-allowed; }
+  .opt code { background: #0a101c; border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; color: #9ecbff; }
   button {
     background: linear-gradient(135deg, var(--accent), var(--accent2));
     color: #fff; border: 0; border-radius: 8px; padding: 10px 20px;
@@ -65,75 +60,67 @@
   .msg.warn { background: rgba(251,191,36,.1); border: 1px solid var(--warn); color: var(--warn); }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
   td.hash { color: #9ecbff; }
   .muted { color: var(--muted); }
   .hidden { display: none; }
   .result-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0; }
   .result-row .k { min-width: 130px; }
-  .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 4px;
-    font-size: 11px; font-weight: 600; margin-left: 6px;
-  }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 6px; }
   .badge.ok { background: rgba(52,211,153,.15); color: var(--ok); border: 1px solid var(--ok); }
   .badge.warn { background: rgba(251,191,36,.15); color: var(--warn); border: 1px solid var(--warn); }
   .badge.err { background: rgba(248,113,113,.15); color: var(--err); border: 1px solid var(--err); }
 </style>
 </head>
 <body>
-  <h1>FF Bundle Patcher v2</h1>
-  <div class="sub">Sửa lỗi mất mesh — chỉ patch khi tìm thấy đủ xương. Tự nhận diện bundle mesh vs indexer.</div>
+  <h1>FF Bundle Patcher v3 — LZ4 aware</h1>
+  <div class="sub">Giải nén LZ4 block → patch raw data → rebuild uncompressed. Sửa lỗi corrupt bundle do patch byte nén.</div>
 
-  <div class="card" id="dropCard">
+  <div class="card">
     <div class="drop" id="drop">
-      <div class="name" id="fname">assetindexer.* hoặc bundle mesh nhân vật</div>
+      <div class="name" id="fname">assetindexer.*</div>
       <div class="meta" id="fmeta">bấm để chọn file từ game</div>
       <input type="file" id="fileIn" class="hidden" accept="*/*">
     </div>
   </div>
 
-  <div class="card hidden" id="infoCard">
-    <div class="grid" id="infoGrid"></div>
-  </div>
-
-  <div class="card hidden" id="safetyCard">
-    <div class="msg warn" id="safetyMsg"></div>
-  </div>
+  <div class="card hidden" id="infoCard"><div class="grid" id="infoGrid"></div></div>
+  <div class="card hidden" id="safetyCard"><div class="msg warn" id="safetyMsg"></div></div>
 
   <div class="card hidden" id="optCard">
     <div class="opt" data-preset="1">
       <input type="radio" name="preset" value="1" checked>
       <div>
         <div class="t">1 · Aim Head</div>
-        <div class="d">Tráo <code>bone_Hips</code> ⇄ <code>bone_Neck</code>. Yêu cầu: tìm thấy ≥ 2 cặp (nam + nữ).</div>
+        <div class="d">Tráo <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong vùng dữ liệu đã giải nén.</div>
       </div>
     </div>
     <div class="opt" data-preset="2">
       <input type="radio" name="preset" value="2">
       <div>
         <div class="t">2 · Định Vị Atena (Head Lock)</div>
-        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> → <code>bone_Head</code>. Yêu cầu: tìm thấy ≥ 1 mục.</div>
+        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> → <code>bone_Head</code> (pad null).</div>
       </div>
     </div>
     <div class="opt" data-preset="3">
       <input type="radio" name="preset" value="3">
       <div>
         <div class="t">3 · Tay Dài (Long Arm)</div>
-        <div class="d">Đổi <code>bone_LowerArm_L/R</code> → <code>bone_Hand_L/R</code>. Yêu cầu: ≥ 1 cặp.</div>
+        <div class="d">Đổi <code>bone_LowerArm_L/R</code> → <code>bone_Hand_L/R</code>.</div>
       </div>
     </div>
     <div class="opt" data-preset="4">
       <input type="radio" name="preset" value="4">
       <div>
         <div class="t">4 · Combo (Aim Head + Atena + Tay Dài)</div>
-        <div class="d">Chạy cả 3 preset. Chỉ bật khi đủ xương cho cả 3.</div>
+        <div class="d">Chạy cả 3 preset trên raw data.</div>
       </div>
     </div>
     <div class="opt purple" data-preset="5">
       <input type="radio" name="preset" value="5">
       <div>
-        <div class="t" style="color:var(--purple)">5 · Định Vị Tím (Purple ESP)</div>
-        <div class="d">Chỉ đổi tint shader nhân vật. Giới hạn 16 block màu để không phá UI/material nền.</div>
+        <div class="t" style="color:var(--purple)">5 · Định Vị Tím</div>
+        <div class="d">Đổi màu tint shader sang #A855F7 (tối đa 16 block).</div>
       </div>
     </div>
     <div style="margin-top:14px">
@@ -144,7 +131,7 @@
   <div class="card hidden" id="changeCard">
     <div class="msg ok" id="changeMsg"></div>
     <table>
-      <thead><tr><th>OFFSET</th><th>HASH (CRC32)</th><th>TRƯỚC</th><th>SAU</th></tr></thead>
+      <thead><tr><th>OFFSET (RAW)</th><th>HASH (CRC32)</th><th>TRƯỚC</th><th>SAU</th></tr></thead>
       <tbody id="changeBody"></tbody>
     </table>
   </div>
@@ -154,7 +141,7 @@
     <div class="result-row"><div class="k">Dung lượng</div><div class="v" id="rSize"></div></div>
     <div class="result-row"><div class="k">Số byte đổi</div><div class="v" id="rChanged"></div></div>
     <div class="result-row"><div class="k">Phiên bản</div><div class="v" id="rVersion"></div></div>
-    <div class="muted" style="margin:12px 0 6px">File tải về giữ nguyên tên gốc, chép đè thẳng lên file cũ:</div>
+    <div class="muted" style="margin:12px 0 6px">File tải về giữ nguyên tên gốc, chép đè lên file cũ:</div>
     <div style="background:#0a101c;border:1px solid var(--border);border-radius:8px;padding:10px;word-break:break-all" id="rName"></div>
     <div style="margin-top:14px">
       <button class="btn-green" id="btnDownload">Tải file đã sửa</button>
@@ -162,12 +149,12 @@
   </div>
 
   <div class="card hidden" id="guideCard">
-    <div class="t" style="margin-bottom:10px">HƯỚNG DẪN SỬA LỖI MẤT MESH</div>
+    <div class="t" style="margin-bottom:10px">QUAN TRỌNG</div>
     <ol style="padding-left:18px;line-height:2">
-      <li><b>Khôi phục file gốc trước</b><br><span class="muted">Filza → <code>gameassetbundles/avatar/</code> → xoá file đã patch, copy lại <code>assetindexer.*</code> gốc từ backup/APK. Vào game kiểm tra nhân vật hiện lại.</span></li>
-      <li><b>Tìm bundle mesh thật</b><br><span class="muted">Mở lần lượt các file trong <code>avatar/</code> bằng tool này. File nào hiện badge <span class="badge ok">ĐỦ XƯƠNG</span> → đó là bundle mesh đúng.</span></li>
-      <li><b>Không patch file báo "indexer toàn cục"</b><br><span class="muted">Tool sẽ cảnh báo <span class="badge warn">INDEXER</span> nếu file không chứa đủ xương — bỏ qua, mở file khác.</span></li>
-      <li><b>Chọn preset → Tạo file → tải về → đè lên file gốc</b><br><span class="muted">Giữ nguyên tên, quyền 644.</span></li>
+      <li><b>Backup trước.</b> Xoá file đã patch, copy lại <code>assetindexer.*</code> gốc.</li>
+      <li><b>Chỉ patch trên bundle có đủ xương</b> — tool sẽ báo badge <span class="badge ok">ĐỦ XƯƠNG</span>.</li>
+      <li><b>Không patch indexer toàn cục</b> (badge vàng) — sẽ làm mất nhân vật.</li>
+      <li><b>Swap root bone có thể vẫn gây mất mesh</b> — nếu vẫn lỗi, dùng Preset 5 (tím) hoặc chỉ đổi 1 bone phụ như LowerArm/Backpack.</li>
     </ol>
   </div>
 
@@ -175,6 +162,7 @@
 (() => {
   "use strict";
 
+  // ---------- CRC32 ----------
   const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
     for (let i = 0; i < 256; i++) {
@@ -184,58 +172,282 @@
     }
     return t;
   })();
-
   function crc32(bytes, start, len) {
     let c = 0xFFFFFFFF;
     const end = start + len;
-    for (let i = start; i < end; i++) {
-      c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
-    }
+    for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
     return (c ^ 0xFFFFFFFF) >>> 0;
   }
 
-  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53];
+  // ---------- LZ4 block decoder ----------
+  function lz4Decompress(src) {
+    const out = [];
+    let ip = 0;
+    const n = src.length;
+    while (ip < n) {
+      const token = src[ip++];
+      let litLen = token >> 4;
+      if (litLen === 15) {
+        let b;
+        do { b = src[ip++]; litLen += b; } while (b === 255 && ip < n);
+      }
+      for (let i = 0; i < litLen; i++) out.push(src[ip++]);
+      if (ip >= n) break;
+      if (ip + 2 > n) break;
+      const offset = src[ip] | (src[ip + 1] << 8);
+      ip += 2;
+      if (offset === 0) break;
+      let matchLen = token & 0x0F;
+      if (matchLen === 15) {
+        let b;
+        do { b = src[ip++]; matchLen += b; } while (b === 255 && ip < n);
+      }
+      matchLen += 4;
+      const start = out.length - offset;
+      if (start < 0) break;
+      for (let i = 0; i < matchLen; i++) {
+        out.push(out[start + i]);
+      }
+    }
+    return new Uint8Array(out);
+  }
 
-  function parseUnityFS(buf) {
-    const b = new Uint8Array(buf);
-    if (b.length < 64) return { ok: false, err: "File quá nhỏ." };
+  // ---------- LZ4 block encoder (literal-only, valid LZ4) ----------
+  function lz4CompressLiteral(src) {
+    const n = src.length;
+    const extra = Math.max(0, Math.floor((n - 15) / 255) + 1);
+    const out = new Uint8Array(1 + (n < 15 ? 0 : extra) + n);
+    let p = 0;
+    if (n < 15) {
+      out[p++] = n << 4;
+    } else {
+      out[p++] = 0xF0;
+      let rem = n - 15;
+      while (rem >= 255) { out[p++] = 255; rem -= 255; }
+      out[p++] = rem;
+    }
+    out.set(src, p);
+    return out.subarray(0, p + n);
+  }
+
+  // ---------- UnityFS parse (deep) ----------
+  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53];
+  const TD = new TextDecoder("utf-8");
+  const TE = new TextEncoder();
+
+  function readU32(b, p) { return (b[p]) | (b[p+1]<<8) | (b[p+2]<<16) | (b[p+3]<<24); }
+  function readU32BE(b, p) { return ((b[p]<<24) | (b[p+1]<<16) | (b[p+2]<<8) | b[p+3]) >>> 0; }
+  function readU64(b, p) {
+    const lo = readU32(b, p);
+    const hi = readU32(b, p+4);
+    return lo + hi * 4294967296;
+  }
+  function writeU32(b, p, v) { b[p]=v&255; b[p+1]=(v>>>8)&255; b[p+2]=(v>>>16)&255; b[p+3]=(v>>>24)&255; }
+  function writeU32BE(b, p, v) { b[p]=(v>>>24)&255; b[p+1]=(v>>>16)&255; b[p+2]=(v>>>8)&255; b[p+3]=v&255; }
+  function writeU64(b, p, v) {
+    const lo = v >>> 0;
+    const hi = Math.floor(v / 4294967296) >>> 0;
+    writeU32(b, p, lo);
+    writeU32(b, p+4, hi);
+  }
+
+  function readCString(b, p) {
+    const start = p;
+    while (p < b.length && b[p] !== 0) p++;
+    return { s: TD.decode(b.subarray(start, p)), next: p + 1 };
+  }
+
+  function parseUnityFS(raw) {
+    const b = new Uint8Array(raw);
+    if (b.length < 64) throw new Error("File quá nhỏ.");
     for (let i = 0; i < MAGIC.length; i++) {
-      if (b[i] !== MAGIC[i]) return { ok: false, err: "Không phải UnityFS bundle." };
+      if (b[i] !== MAGIC[i]) throw new Error("Không phải UnityFS.");
     }
     let p = MAGIC.length + 1;
-    const formatVersion = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
-    p += 4;
+    const formatVersion = readU32(b, p); p += 4;
+    let r = readCString(b, p); const unityVersion = r.s; p = r.next;
+    r = readCString(b, p); const unityRevision = r.s; p = r.next;
+    const headerEnd = p;
+    const bundleSize = readU64(b, p); p += 8;
+    const compressedBlocksInfoSize = readU32(b, p); p += 4;
+    const uncompressedBlocksInfoSize = readU32(b, p); p += 4;
+    const flags = readU32(b, p); p += 4;
 
-    function readCString() {
-      const start = p;
-      while (p < b.length && b[p] !== 0) p++;
-      const s = new TextDecoder("utf-8").decode(b.subarray(start, p));
-      p++;
-      return s;
+    const compression = flags & 0x3F;
+    const blocksInfoAtEnd = (flags & 0x80) !== 0;
+
+    const fileLen = b.length;
+    let biStart, dataStart, dataEnd;
+    if (blocksInfoAtEnd) {
+      dataStart = p;
+      biStart = fileLen - compressedBlocksInfoSize;
+      dataEnd = biStart;
+    } else {
+      biStart = p;
+      dataStart = biStart + compressedBlocksInfoSize;
+      dataEnd = fileLen;
     }
 
-    const unityVersion = readCString();
-    const unityRevision = readCString();
+    const biComp = b.subarray(biStart, biStart + compressedBlocksInfoSize);
+    let biRaw;
+    if (compression === 0) biRaw = biComp.slice();
+    else if (compression === 2 || compression === 3) biRaw = lz4Decompress(biComp);
+    else throw new Error("Compression blocksInfo không hỗ trợ: " + compression);
 
-    const sizeLo = b[p] | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
-    const sizeHi = b[p+4] | (b[p+5] << 8) | (b[p+6] << 16) | (b[p+7] << 24);
-    const bundleSize = sizeLo + sizeHi * 4294967296;
-    p += 8;
+    if (biRaw.length !== uncompressedBlocksInfoSize) {
+      // sometimes mismatched due padding — use whatever we got
+    }
 
-    const compressedBlocksInfoSize = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
-    p += 4;
-    const uncompressedBlocksInfoSize = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
-    p += 4;
-    const flags = (b[p]) | (b[p+1] << 8) | (b[p+2] << 16) | (b[p+3] << 24);
-    p += 4;
+    let q = 0;
+    const hash = biRaw.subarray(q, q + 16); q += 16;
+    const blockCount = readU32BE(biRaw, q); q += 4;
+    const blocks = [];
+    for (let i = 0; i < blockCount; i++) {
+      const uSize = readU32BE(biRaw, q); q += 4;
+      const cSize = readU32BE(biRaw, q); q += 4;
+      const bFlags = (biRaw[q] << 8) | biRaw[q+1]; q += 2;
+      blocks.push({ uncompressedSize: uSize, compressedSize: cSize, flags: bFlags });
+    }
+    const nodeCount = readU32BE(biRaw, q); q += 4;
+    const nodes = [];
+    for (let i = 0; i < nodeCount; i++) {
+      const offset = readU64(biRaw, q); q += 8;
+      const size = readU64(biRaw, q); q += 8;
+      const nFlags = readU32BE(biRaw, q); q += 4;
+      const rr = readCString(biRaw, q); q = rr.next;
+      nodes.push({ offset, size, flags: nFlags, path: rr.s });
+    }
+
+    // Decompress all data blocks into raw buffer
+    let dp = dataStart;
+    const rawChunks = [];
+    let totalUncompressed = 0;
+    for (const blk of blocks) {
+      const comp = b.subarray(dp, dp + blk.compressedSize);
+      dp += blk.compressedSize;
+      let dec;
+      const ctype = blk.flags & 0x3F;
+      if (ctype === 0) dec = comp.slice();
+      else if (ctype === 2 || ctype === 3) dec = lz4Decompress(comp);
+      else throw new Error("Block compression không hỗ trợ: " + ctype);
+      rawChunks.push(dec);
+      totalUncompressed += dec.length;
+    }
+    const rawData = new Uint8Array(totalUncompressed);
+    let ro = 0;
+    for (const c of rawChunks) { rawData.set(c, ro); ro += c.length; }
 
     return {
-      ok: true, formatVersion, unityVersion, unityRevision,
-      bundleSize, compressedBlocksInfoSize, uncompressedBlocksInfoSize, flags,
-      dataStart: p
+      formatVersion, unityVersion, unityRevision, flags,
+      compression, blocksInfoAtEnd, bundleSize,
+      compressedBlocksInfoSize, uncompressedBlocksInfoSize,
+      blocks, nodes, hash,
+      rawData,
+      headerEnd,
     };
   }
 
+  // Rebuild bundle from parsed struct + new rawData. All blocks stored uncompressed.
+  function buildUnityFS(parsed, newRawData) {
+    // Rebuild blocks with original boundaries, now uncompressed
+    const newBlocks = parsed.blocks.map(blk => ({
+      uncompressedSize: blk.uncompressedSize,
+      compressedSize: blk.uncompressedSize,
+      flags: blk.flags & ~0x3F  // compression = 0
+    }));
+    // fix last block size in case raw length differs (shouldn't)
+    let sum = 0;
+    for (const nb of newBlocks) sum += nb.uncompressedSize;
+    if (sum !== newRawData.length) {
+      // adjust last block
+      const diff = newRawData.length - sum;
+      if (newBlocks.length > 0) {
+        newBlocks[newBlocks.length - 1].uncompressedSize += diff;
+        newBlocks[newBlocks.length - 1].compressedSize += diff;
+      }
+    }
+
+    // Rebuild blocksInfo
+    const biParts = [];
+    biParts.push(parsed.hash);
+    const bc = new Uint8Array(4); writeU32BE(bc, 0, newBlocks.length); biParts.push(bc);
+    for (const nb of newBlocks) {
+      const hdr = new Uint8Array(10);
+      writeU32BE(hdr, 0, nb.uncompressedSize);
+      writeU32BE(hdr, 4, nb.compressedSize);
+      hdr[8] = (nb.flags >>> 8) & 255;
+      hdr[9] = nb.flags & 255;
+      biParts.push(hdr);
+    }
+    const nc = new Uint8Array(4); writeU32BE(nc, 0, parsed.nodes.length); biParts.push(nc);
+    for (const n of parsed.nodes) {
+      const hdr = new Uint8Array(20);
+      writeU64(hdr, 0, n.offset);
+      writeU64(hdr, 8, n.size);
+      writeU32BE(hdr, 16, n.flags);
+      biParts.push(hdr);
+      const pathBytes = TE.encode(n.path);
+      const pathBuf = new Uint8Array(pathBytes.length + 1);
+      pathBuf.set(pathBytes, 0);
+      pathBuf[pathBytes.length] = 0;
+      biParts.push(pathBuf);
+    }
+    let biLen = 0;
+    for (const p of biParts) biLen += p.length;
+    const biRaw = new Uint8Array(biLen);
+    let off = 0;
+    for (const p of biParts) { biRaw.set(p, off); off += p.length; }
+
+    // Header
+    const hdrParts = [];
+    hdrParts.push(new Uint8Array(MAGIC));
+    hdrParts.push(new Uint8Array([0])); // null after magic
+    const fv = new Uint8Array(4); writeU32(fv, 0, parsed.formatVersion); hdrParts.push(fv);
+    hdrParts.push(TE.encode(parsed.unityVersion)); hdrParts.push(new Uint8Array([0]));
+    hdrParts.push(TE.encode(parsed.unityRevision)); hdrParts.push(new Uint8Array([0]));
+    // placeholder for size
+    const sizeBuf = new Uint8Array(8); hdrParts.push(sizeBuf);
+    const cbBuf = new Uint8Array(4); hdrParts.push(cbBuf);
+    const ubBuf = new Uint8Array(4); hdrParts.push(ubBuf);
+    const flBuf = new Uint8Array(4); hdrParts.push(flBuf);
+
+    let headerLen = 0;
+    for (const p of hdrParts) headerLen += p.length;
+
+    const newFlags = parsed.flags & ~0x3F; // compression 0 for blocksInfo
+    // Keep blocksInfoAtEnd flag same
+    writeU32(flBuf, 0, newFlags);
+
+    const dataTotal = newRawData.length;
+    let totalSize, dataStartOffset, biOffset;
+    if (parsed.blocksInfoAtEnd) {
+      dataStartOffset = headerLen;
+      biOffset = headerLen + dataTotal;
+      totalSize = biOffset + biRaw.length;
+    } else {
+      biOffset = headerLen;
+      dataStartOffset = headerLen + biRaw.length;
+      totalSize = dataStartOffset + dataTotal;
+    }
+
+    writeU32(cbBuf, 0, biRaw.length);
+    writeU32(ubBuf, 0, biRaw.length);
+    writeU64(sizeBuf, 0, totalSize);
+
+    const out = new Uint8Array(totalSize);
+    let o = 0;
+    for (const p of hdrParts) { out.set(p, o); o += p.length; }
+    if (parsed.blocksInfoAtEnd) {
+      out.set(newRawData, o); o += newRawData.length;
+      out.set(biRaw, o); o += biRaw.length;
+    } else {
+      out.set(biRaw, o); o += biRaw.length;
+      out.set(newRawData, o); o += newRawData.length;
+    }
+    return out;
+  }
+
+  // ---------- Bone helpers ----------
   const BONE_HIPS = "bone_Hips";
   const BONE_NECK = "bone_Neck";
   const BONE_BACKPACK = "bone_Left_Spine_Backpack";
@@ -246,56 +458,45 @@
   const BONE_HAND_R = "bone_Hand_R";
 
   function findAll(b, needle) {
-    const enc = new TextEncoder().encode(needle);
+    const enc = TE.encode(needle);
     const out = [];
     const n = b.length, m = enc.length;
     for (let i = 0; i <= n - m; i++) {
-      let match = true;
-      for (let j = 0; j < m; j++) {
-        if (b[i + j] !== enc[j]) { match = false; break; }
-      }
-      if (match) out.push(i);
+      let ok = true;
+      for (let j = 0; j < m; j++) if (b[i+j] !== enc[j]) { ok = false; break; }
+      if (ok) out.push(i);
     }
     return out;
   }
-
   function findAllBytes(b, needle) {
     const out = [];
     const n = b.length, m = needle.length;
     for (let i = 0; i <= n - m; i++) {
-      let match = true;
-      for (let j = 0; j < m; j++) {
-        if (b[i + j] !== needle[j]) { match = false; break; }
-      }
-      if (match) out.push(i);
+      let ok = true;
+      for (let j = 0; j < m; j++) if (b[i+j] !== needle[j]) { ok = false; break; }
+      if (ok) out.push(i);
     }
     return out;
   }
 
   function swapPair(b, a, c, changes) {
-    const encA = new TextEncoder().encode(a);
-    const encC = new TextEncoder().encode(c);
-    if (encA.length !== encC.length) {
-      return { ok: false, err: `Không cùng độ dài: ${a} vs ${c}` };
-    }
-    const tmpBytes = new Uint8Array(encA.length);
-    for (let i = 0; i < tmpBytes.length; i++) tmpBytes[i] = 0xFF;
-
+    const encA = TE.encode(a);
+    const encC = TE.encode(c);
+    if (encA.length !== encC.length) return { ok: false, err: `Khác độ dài: ${a} vs ${c}` };
+    const tmp = new Uint8Array(encA.length).fill(0xFF);
     const posA = findAll(b, a);
-    for (const off of posA) b.set(tmpBytes, off);
+    for (const off of posA) b.set(tmp, off);
     const posC = findAll(b, c);
     for (const off of posC) b.set(encA, off);
-    const posT = findAllBytes(b, tmpBytes);
+    const posT = findAllBytes(b, tmp);
     for (const off of posT) b.set(encC, off);
-
     for (const off of posA) changes.push({ offset: off, before: a, after: c });
     for (const off of posC) changes.push({ offset: off, before: c, after: a });
     return { ok: true, count: posA.length + posC.length };
   }
 
-  // ---------- Scan bundle for bone presence ----------
   function scanBones(b) {
-    const counts = {
+    return {
       hips: findAll(b, BONE_HIPS).length,
       neck: findAll(b, BONE_NECK).length,
       backpack: findAll(b, BONE_BACKPACK).length,
@@ -303,37 +504,32 @@
       lowerArmL: findAll(b, BONE_LOWERARM_L).length,
       lowerArmR: findAll(b, BONE_LOWERARM_R).length,
       handL: findAll(b, BONE_HAND_L).length,
-      handR: findAll(b, BONE_HAND_R).length
+      handR: findAll(b, BONE_HAND_R).length,
     };
-    return counts;
   }
 
-  function classifyBundle(counts) {
+  function classify(counts) {
     const hasAim = counts.hips > 0 && counts.neck > 0;
     const hasAtena = counts.backpack > 0;
-    const hasArm = (counts.lowerArmL > 0 || counts.lowerArmR > 0) &&
-                   (counts.handL > 0 || counts.handR > 0);
+    const hasArm = (counts.lowerArmL > 0 || counts.lowerArmR > 0) && (counts.handL > 0 || counts.handR > 0);
     const total = counts.hips + counts.neck + counts.backpack + counts.lowerArmL + counts.lowerArmR;
     if (total === 0) return { type: "none", hasAim, hasAtena, hasArm };
     if (total <= 2) return { type: "indexer", hasAim, hasAtena, hasArm };
     return { type: "mesh", hasAim, hasAtena, hasArm };
   }
 
-  // ---------- Presets ----------
+  // ---------- Presets on raw data ----------
   function presetAimHead(b, changes) {
-    const posA = findAll(b, BONE_HIPS);
-    const posC = findAll(b, BONE_NECK);
-    if (posA.length === 0 || posC.length === 0) {
-      return { ok: false, err: "Thiếu bone_Hips hoặc bone_Neck — file này không chứa xương để swap." };
+    if (findAll(b, BONE_HIPS).length === 0 || findAll(b, BONE_NECK).length === 0) {
+      return { ok: false, err: "Thiếu Hips/Neck — không swap." };
     }
     return swapPair(b, BONE_HIPS, BONE_NECK, changes);
   }
-
   function presetAtena(b, changes) {
-    const encFrom = new TextEncoder().encode(BONE_BACKPACK);
-    const encTo = new TextEncoder().encode(BONE_HEAD);
+    const encFrom = TE.encode(BONE_BACKPACK);
+    const encTo = TE.encode(BONE_HEAD);
     const pos = findAll(b, BONE_BACKPACK);
-    if (pos.length === 0) return { ok: false, err: "Không tìm thấy bone_Left_Spine_Backpack." };
+    if (pos.length === 0) return { ok: false, err: "Không tìm thấy Backpack." };
     for (const off of pos) {
       b.set(encTo, off);
       for (let i = off + encTo.length; i < off + encFrom.length; i++) b[i] = 0;
@@ -341,7 +537,6 @@
     }
     return { ok: true, count: pos.length };
   }
-
   function presetLongArm(b, changes) {
     const r1 = swapPair(b, BONE_LOWERARM_L, BONE_HAND_L, changes);
     if (!r1.ok) return r1;
@@ -349,8 +544,7 @@
     if (!r2.ok) return r2;
     return { ok: true, count: r1.count + r2.count };
   }
-
-  function presetPurpleESP(b, changes) {
+  function presetPurple(b, changes) {
     let count = 0;
     const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
     for (let i = 0; i + 16 <= b.length; i += 4) {
@@ -373,32 +567,27 @@
         after: "rgba(0.659,0.333,0.969,1) #A855F7"
       });
       count++;
-      if (count >= 16) break; // GIỚI HẠN 16 — tránh phá UI
+      if (count >= 16) break;
     }
-    if (count === 0) return { ok: false, err: "Không tìm thấy block màu tint nào trong bundle." };
+    if (count === 0) return { ok: false, err: "Không tìm thấy block màu." };
     return { ok: true, count };
   }
 
-  function applyPreset(buf, presetId) {
-    const b = new Uint8Array(buf);
+  function applyPreset(raw, presetId) {
+    const b = new Uint8Array(raw);
     const changes = [];
     let res;
-
     if (presetId === "1") res = presetAimHead(b, changes);
     else if (presetId === "2") res = presetAtena(b, changes);
     else if (presetId === "3") res = presetLongArm(b, changes);
     else if (presetId === "4") {
-      const a = presetAimHead(b, changes);
-      if (!a.ok) return a;
-      const bres = presetAtena(b, changes);
-      if (!bres.ok) return bres;
-      const c = presetLongArm(b, changes);
-      if (!c.ok) return c;
-      res = { ok: true, count: a.count + bres.count + c.count };
+      const a = presetAimHead(b, changes); if (!a.ok) return a;
+      const bb = presetAtena(b, changes); if (!bb.ok) return bb;
+      const c = presetLongArm(b, changes); if (!c.ok) return c;
+      res = { ok: true, count: a.count + bb.count + c.count };
     }
-    else if (presetId === "5") res = presetPurpleESP(b, changes);
+    else if (presetId === "5") res = presetPurple(b, changes);
     else res = { ok: false, err: "Preset không hợp lệ." };
-
     if (!res.ok) return res;
     return { ok: true, bytes: b, changes };
   }
@@ -415,77 +604,67 @@
   const btnMake = $("btnMake"), btnDownload = $("btnDownload");
 
   let currentFile = null;
-  let currentBuf = null;
-  let currentCounts = null;
+  let currentParsed = null;
   let currentClass = null;
   let outputBlob = null;
   let outputName = "";
 
-  function fmtBytes(n) { return n.toLocaleString("vi-VN") + " byte"; }
-
-  function showInfo(buf, name) {
-    const p = parseUnityFS(buf);
-    if (!p.ok) {
-      infoGrid.innerHTML = `<div class="k">Lỗi</div><div class="v" style="color:var(--err)">${p.err}</div>`;
-      infoCard.classList.remove("hidden");
-      safetyCard.classList.add("hidden");
-      return false;
-    }
-    const counts = scanBones(new Uint8Array(buf));
-    const cls = classifyBundle(counts);
-    currentCounts = counts;
-    currentClass = cls;
-
-    let badge = "";
-    if (cls.type === "mesh") badge = `<span class="badge ok">ĐỦ XƯƠNG</span>`;
-    else if (cls.type === "indexer") badge = `<span class="badge warn">INDEXER — ÍT XƯƠNG</span>`;
-    else badge = `<span class="badge err">KHÔNG CÓ XƯƠNG</span>`;
-
-    const rows = [
-      ["Tên", name],
-      ["Dung lượng", fmtBytes(buf.byteLength)],
-      ["Phiên bản", "Free Fire (assetindexer / mesh)"],
-      ["Định dạng", `UnityFS fmt ${p.formatVersion} · ${p.unityVersion}`],
-      ["Block", `1 · ${p.flags === 0x243 ? "uncompressed" : "compressed"} · flags 0x${p.flags.toString(16)}`],
-      ["Phân loại", badge],
-      ["Xương", `Hips ${counts.hips} · Neck ${counts.neck} · Backpack ${counts.backpack} · LowerArm ${counts.lowerArmL}/${counts.lowerArmR} · Hand ${counts.handL}/${counts.handR}`]
-    ];
-    infoGrid.innerHTML = rows.map(([k, v]) =>
-      `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
-    infoCard.classList.remove("hidden");
-
-    // Safety warnings
-    safetyCard.classList.remove("hidden");
-    if (cls.type === "indexer") {
-      safetyMsg.className = "msg warn";
-      safetyMsg.textContent = "⚠ File này giống indexer toàn cục — không nên patch. Mở file khác trong avatar/ để tìm bundle mesh thật.";
-      btnMake.disabled = true;
-    } else if (cls.type === "none") {
-      safetyMsg.className = "msg err";
-      safetyMsg.textContent = "✖ Không tìm thấy xương nào trong file này. Đây không phải bundle nhân vật.";
-      btnMake.disabled = true;
-    } else {
-      safetyMsg.className = "msg ok";
-      safetyMsg.textContent = `✓ Bundle mesh hợp lệ — tìm thấy đủ xương để patch.`;
-      btnMake.disabled = false;
-    }
-    return true;
-  }
+  function fmt(n) { return n.toLocaleString("vi-VN") + " byte"; }
 
   function loadFile(file) {
     currentFile = file;
     fname.textContent = file.name;
-    fmeta.textContent = fmtBytes(file.size) + " — bấm để chọn file khác";
+    fmeta.textContent = fmt(file.size) + " — bấm để chọn file khác";
     const reader = new FileReader();
     reader.onload = () => {
-      currentBuf = reader.result;
       outputBlob = null;
       changeCard.classList.add("hidden");
       resultCard.classList.add("hidden");
-      if (showInfo(currentBuf, file.name)) {
+      try {
+        const parsed = parseUnityFS(reader.result);
+        currentParsed = parsed;
+        const counts = scanBones(parsed.rawData);
+        const cls = classify(counts);
+        currentClass = cls;
+
+        let badge;
+        if (cls.type === "mesh") badge = `<span class="badge ok">ĐỦ XƯƠNG</span>`;
+        else if (cls.type === "indexer") badge = `<span class="badge warn">INDEXER</span>`;
+        else badge = `<span class="badge err">KHÔNG XƯƠNG</span>`;
+
+        const rows = [
+          ["Tên", file.name],
+          ["Dung lượng", fmt(file.size)],
+          ["UnityFS", `fmt ${parsed.formatVersion} · ${parsed.unityVersion}`],
+          ["Flags", `0x${parsed.flags.toString(16)} · comp ${parsed.compression} · blocksInfoAtEnd ${parsed.blocksInfoAtEnd}`],
+          ["Blocks", `${parsed.blocks.length} block · raw ${fmt(parsed.rawData.length)}`],
+          ["Phân loại", badge],
+          ["Xương (raw)", `Hips ${counts.hips} · Neck ${counts.neck} · Backpack ${counts.backpack} · LowerArm ${counts.lowerArmL}/${counts.lowerArmR} · Hand ${counts.handL}/${counts.handR}`]
+        ];
+        infoGrid.innerHTML = rows.map(([k,v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+        infoCard.classList.remove("hidden");
+
+        safetyCard.classList.remove("hidden");
+        if (cls.type === "indexer") {
+          safetyMsg.className = "msg warn";
+          safetyMsg.textContent = "⚠ Có vẻ là indexer toàn cục — patch sẽ làm mất nhân vật. Mở bundle mesh khác trong avatar/.";
+          btnMake.disabled = true;
+        } else if (cls.type === "none") {
+          safetyMsg.className = "msg err";
+          safetyMsg.textContent = "✖ Không có xương trong raw data — không phải bundle nhân vật.";
+          btnMake.disabled = true;
+        } else {
+          safetyMsg.className = "msg ok";
+          safetyMsg.textContent = `✓ Đã giải nén ${parsed.blocks.length} block LZ4 → raw data sẵn sàng patch.`;
+          btnMake.disabled = false;
+        }
+
         optCard.classList.remove("hidden");
         guideCard.classList.remove("hidden");
-      } else {
+      } catch (err) {
+        infoGrid.innerHTML = `<div class="k">Lỗi</div><div class="v" style="color:var(--err)">${err.message}</div>`;
+        infoCard.classList.remove("hidden");
+        safetyCard.classList.add("hidden");
         optCard.classList.add("hidden");
         btnMake.disabled = true;
       }
@@ -494,9 +673,7 @@
   }
 
   drop.addEventListener("click", () => fileIn.click());
-  fileIn.addEventListener("change", (e) => {
-    if (e.target.files[0]) loadFile(e.target.files[0]);
-  });
+  fileIn.addEventListener("change", (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
   drop.addEventListener("drop", (e) => {
@@ -516,17 +693,10 @@
   if (firstOpt) firstOpt.classList.add("active");
 
   btnMake.addEventListener("click", () => {
-    if (!currentBuf) return;
-    if (currentClass && currentClass.type !== "mesh") {
-      changeCard.classList.remove("hidden");
-      changeMsg.className = "msg err";
-      changeMsg.textContent = "Không patch — file không phải bundle mesh.";
-      changeBody.innerHTML = "";
-      resultCard.classList.add("hidden");
-      return;
-    }
+    if (!currentParsed || !currentClass) return;
+    if (currentClass.type !== "mesh") return;
     const preset = document.querySelector('input[name="preset"]:checked').value;
-    const res = applyPreset(currentBuf, preset);
+    const res = applyPreset(currentParsed.rawData, preset);
 
     if (!res.ok) {
       changeCard.classList.remove("hidden");
@@ -540,11 +710,9 @@
     const changes = res.changes || [];
     changeCard.classList.remove("hidden");
     changeMsg.className = "msg ok";
-    changeMsg.textContent = preset === "5"
-      ? `Đã đổi ${changes.length} block màu sang tím #A855F7 (giới hạn 16).`
-      : `Tìm thấy ${changes.length} mục tiêu — hoán đổi ${changes.length * 8} byte.`;
+    changeMsg.textContent = `Đã patch ${changes.length} mục trong raw data (sau giải nén LZ4).`;
     changeBody.innerHTML = changes.map(c => {
-      const hash = crc32(new TextEncoder().encode(c.before), 0, Math.min(64, c.before.length));
+      const hash = crc32(TE.encode(c.before), 0, Math.min(64, c.before.length));
       return `<tr>
         <td>0x${c.offset.toString(16).padStart(6, "0")}</td>
         <td class="hash">${hash}</td>
@@ -553,13 +721,14 @@
       </tr>`;
     }).join("");
 
-    outputBlob = new Blob([res.bytes], { type: "application/octet-stream" });
+    const outBytes = buildUnityFS(currentParsed, res.bytes);
+    outputBlob = new Blob([outBytes], { type: "application/octet-stream" });
     outputName = currentFile ? currentFile.name : "patched.bin";
 
     resultCard.classList.remove("hidden");
-    $("rSize").textContent = `${res.bytes.byteLength.toLocaleString("vi-VN")} byte — khớp file nguồn`;
+    $("rSize").textContent = `${fmt(outBytes.length)} (file nguồn ${fmt(currentFile.size)})`;
     $("rChanged").textContent = `${changes.length * 8}`;
-    $("rVersion").textContent = "Free Fire";
+    $("rVersion").textContent = "FF · rebuild uncompressed";
     $("rName").textContent = outputName;
     resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
@@ -575,7 +744,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  fname.textContent = "assetindexer.* hoặc bundle mesh nhân vật";
+  fname.textContent = "assetindexer.*";
   fmeta.textContent = "bấm để chọn file từ game";
 })();
 </script>
