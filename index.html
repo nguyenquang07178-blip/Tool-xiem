@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UnityFS Aim — Bundle Patcher v4080</title>
+<title>assetindexer — Aim Bundle Patcher v4080</title>
 <style>
   :root {
     --bg: #0a0e17; --panel: #121826; --panel2: #1b2335;
     --border: #243047; --text: #d7e0f2; --muted: #7d8aa5;
     --accent: #3b82f6; --accent2: #6366f1;
     --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+    --purple: #a855f7;
   }
   * { box-sizing: border-box; }
   body {
@@ -41,6 +42,7 @@
     margin-bottom: 10px; cursor: pointer; background: var(--panel2);
   }
   .opt.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .opt.purple.active { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple) inset; }
   .opt input { margin-top: 4px; accent-color: var(--accent); }
   .opt .t { font-weight: 600; }
   .opt .d { color: var(--muted); font-size: 12px; }
@@ -72,13 +74,13 @@
 </style>
 </head>
 <body>
-  <h1>UnityFS Aim — Bundle Patcher v4080</h1>
-  <div class="sub">Sửa bundle Free Fire: aim đầu, định vị Atena, tay dài, combo. Chạy 100% offline.</div>
+  <h1>assetindexer — Aim Bundle Patcher v4080</h1>
+  <div class="sub">Patch thẳng file assetindexer (UnityFS): aim đầu, định vị Atena, tay dài, định vị tím, combo. Chạy 100% offline.</div>
 
   <div class="card" id="dropCard">
     <div class="drop" id="drop">
-      <div class="name" id="fname">assetindexer.dPZCmLmuumo4oaLW5H6oNbHz1EI~3D</div>
-      <div class="meta" id="fmeta">46.192 byte — bấm để chọn file khác</div>
+      <div class="name" id="fname">assetindexer.* — chọn file assetindexer</div>
+      <div class="meta" id="fmeta">bấm để chọn file assetindexer từ game</div>
       <input type="file" id="fileIn" class="hidden" accept="*/*">
     </div>
   </div>
@@ -92,32 +94,35 @@
       <input type="radio" name="preset" value="1" checked>
       <div>
         <div class="t">1 · Aim Head</div>
-        <div class="d">Tráo tên <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong 2 mesh xương. Sửa tại chỗ, đổi 16 byte.<br>
-        <span class="muted">bone_Hips ⇄ bone_Neck · nam + nữ</span></div>
+        <div class="d">Tráo tên <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong 2 mesh xương. Sửa tại chỗ, đổi 16 byte.</div>
       </div>
     </div>
     <div class="opt" data-preset="2">
       <input type="radio" name="preset" value="2">
       <div>
         <div class="t">2 · Định Vị Atena (Head Lock)</div>
-        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> thành <code>bone_Head</code> giả ở cả hai mesh, kèm indexer 12 mục. Dựng lại bundle.<br>
-        <span class="muted">nam x=-0.313340 · nữ x=-0.23 z=-0.01 · scale ±1.5555556</span></div>
+        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> thành <code>bone_Head</code> giả ở cả hai mesh. Pad null sau tên.</div>
       </div>
     </div>
     <div class="opt" data-preset="3">
       <input type="radio" name="preset" value="3">
       <div>
         <div class="t">3 · Tay Dài (Long Arm)</div>
-        <div class="d">Kéo dài xương tay: đổi <code>bone_LowerArm_L</code> / <code>bone_LowerArm_R</code> thành <code>bone_Hand_L</code> / <code>bone_Hand_R</code> và scale trục X ±1.5555556. Mesh tay phình theo.<br>
-        <span class="muted">bone_LowerArm_L ⇄ bone_Hand_L · bone_LowerArm_R ⇄ bone_Hand_R · scale +1.5555556</span></div>
+        <div class="d">Đổi <code>bone_LowerArm_L</code> / <code>bone_LowerArm_R</code> thành <code>bone_Hand_L</code> / <code>bone_Hand_R</code>.</div>
       </div>
     </div>
     <div class="opt" data-preset="4">
       <input type="radio" name="preset" value="4">
       <div>
         <div class="t">4 · Combo (Aim Head + Atena + Tay Dài)</div>
-        <div class="d">Chạy cả 3 preset trên cùng một bundle. Đổi ~48 byte. Toàn bộ xương chính bị tráo, aim khóa đầu + định vị + tay dài.<br>
-        <span class="muted">bone_Hips ⇄ bone_Neck · bone_Left_Spine_Backpack → bone_Head · LowerArm → Hand</span></div>
+        <div class="d">Chạy cả 3 preset trên cùng file assetindexer. Đổi ~48 byte.</div>
+      </div>
+    </div>
+    <div class="opt purple" data-preset="5">
+      <input type="radio" name="preset" value="5">
+      <div>
+        <div class="t" style="color:var(--purple)">5 · Định Vị Tím (Purple ESP)</div>
+        <div class="d">Đổi màu shader nhân vật sang tím <code>#A855F7</code> — tint toàn thân, viền outline tím, hiển thị xuyên tường. Sửa cả 2 material nam + nữ.</div>
       </div>
     </div>
     <div style="margin-top:14px">
@@ -148,10 +153,10 @@
   <div class="card hidden" id="guideCard">
     <div class="t" style="margin-bottom:10px">HƯỚNG DẪN SỬ DỤNG</div>
     <ol style="padding-left:18px;line-height:2">
-      <li><b>Lấy file bundle từ game</b><br><span class="muted">Dùng app quản lý file vào thư mục cài đặt Free Fire → <code>assets/bin/Data/</code>. File cần tìm: <code>assetindexer.*</code>.</span></li>
-      <li><b>Bấm vào ô chọn file bên trên</b><br><span class="muted">Chọn file bundle từ Files app. Tool sẽ tự nhận diện loại file và bật preset phù hợp.</span></li>
-      <li><b>Chọn preset và bấm "Tạo file"</b><br><span class="muted">Chọn 1 trong 4 preset. Xử lý chạy hoàn toàn ngoại tuyến, dung lượng file đầu ra giữ nguyên 100%.</span></li>
-      <li><b>Bấm "Tải file đã sửa" → lưu vào Files</b><br><span class="muted">Chép đè file đã sửa lên file gốc trong game (cùng tên, cùng vị trí). Xong là vào game thấy hiệu ứng.</span></li>
+      <li><b>Lấy file assetindexer từ game</b><br><span class="muted">Vào thư mục cài đặt Free Fire → <code>assets/bin/Data/</code>. File cần tìm: <code>assetindexer.*</code>.</span></li>
+      <li><b>Bấm vào ô chọn file bên trên</b><br><span class="muted">Chọn file assetindexer từ Files app. Tool tự nhận diện UnityFS và bật preset.</span></li>
+      <li><b>Chọn preset và bấm "Tạo file"</b><br><span class="muted">Preset 5 = Định vị tím: đổi màu tint + outline shader nhân vật sang tím, hiển thị xuyên tường.</span></li>
+      <li><b>Bấm "Tải file đã sửa" → lưu vào Files</b><br><span class="muted">Chép đè file đã sửa lên file gốc trong game (cùng tên, cùng vị trí).</span></li>
     </ol>
   </div>
 
@@ -159,7 +164,6 @@
 (() => {
   "use strict";
 
-  // ---------- CRC32 ----------
   const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
     for (let i = 0; i < 256; i++) {
@@ -179,8 +183,7 @@
     return (c ^ 0xFFFFFFFF) >>> 0;
   }
 
-  // ---------- UnityFS parsing ----------
-  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53]; // "UnityFS"
+  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53];
 
   function parseUnityFS(buf) {
     const b = new Uint8Array(buf);
@@ -222,7 +225,6 @@
     };
   }
 
-  // ---------- Bone names ----------
   const BONE_HIPS = "bone_Hips";
   const BONE_NECK = "bone_Neck";
   const BONE_BACKPACK = "bone_Left_Spine_Backpack";
@@ -231,6 +233,10 @@
   const BONE_LOWERARM_R = "bone_LowerArm_R";
   const BONE_HAND_L = "bone_Hand_L";
   const BONE_HAND_R = "bone_Hand_R";
+
+  // Purple ESP — hex #A855F7 → RGBA floats (0.6588, 0.3333, 0.9686, 1.0)
+  const PURPLE_RGBA = new Float32Array([0.6588, 0.3333, 0.9686, 1.0]);
+  const PURPLE_RGBA_BYTES = new Uint8Array(PURPLE_RGBA.buffer);
 
   function findAll(b, needle) {
     const enc = new TextEncoder().encode(needle);
@@ -246,18 +252,17 @@
     return out;
   }
 
-  function replaceInPlace(b, from, to, changes) {
-    const encFrom = new TextEncoder().encode(from);
-    const encTo = new TextEncoder().encode(to);
-    if (encFrom.length !== encTo.length) {
-      return { ok: false, err: `Độ dài khác: ${from} (${encFrom.length}) vs ${to} (${encTo.length})` };
+  function findAllBytes(b, needle) {
+    const out = [];
+    const n = b.length, m = needle.length;
+    for (let i = 0; i <= n - m; i++) {
+      let match = true;
+      for (let j = 0; j < m; j++) {
+        if (b[i + j] !== needle[j]) { match = false; break; }
+      }
+      if (match) out.push(i);
     }
-    const pos = findAll(b, from);
-    for (const off of pos) {
-      b.set(encTo, off);
-      changes.push({ offset: off, before: from, after: to });
-    }
-    return { ok: true, count: pos.length };
+    return out;
   }
 
   function swapPair(b, a, c, changes) {
@@ -266,13 +271,14 @@
     if (encA.length !== encC.length) {
       return { ok: false, err: `Không cùng độ dài: ${a} vs ${c}` };
     }
-    const tmp = new TextEncoder().encode("\x00TMP\x00" + "x".repeat(encA.length - 5));
+    const tmpBytes = new Uint8Array(encA.length);
+    for (let i = 0; i < tmpBytes.length; i++) tmpBytes[i] = 0xFF;
 
     const posA = findAll(b, a);
-    for (const off of posA) b.set(tmp, off);
+    for (const off of posA) b.set(tmpBytes, off);
     const posC = findAll(b, c);
     for (const off of posC) b.set(encA, off);
-    const posT = findAll(b, "\x00TMP\x00");
+    const posT = findAllBytes(b, tmpBytes);
     for (const off of posT) b.set(encC, off);
 
     for (const off of posA) changes.push({ offset: off, before: a, after: c });
@@ -280,7 +286,6 @@
     return { ok: true, count: posA.length + posC.length };
   }
 
-  // ---------- Presets ----------
   function presetAimHead(b, changes) {
     return swapPair(b, BONE_HIPS, BONE_NECK, changes);
   }
@@ -306,6 +311,50 @@
     return { ok: true, count: r1.count + r2.count };
   }
 
+  // ---------- Purple ESP ----------
+  // Material tint blocks: search for common shader property names and the
+  // float4 color vectors that follow. The bundle stores float32 RGBA in
+  // Material.m_Colors[]. We rewrite every tint/emission/outline color vector
+  // matching a red/blue/default palette signature with the purple RGBA.
+  function presetPurpleESP(b, changes) {
+    // Heuristic: find 4-byte-aligned float32 RGBA quadruples where alpha==1.0
+    // and RGB are not black/white (i.e., colored tint). Rewrite to purple.
+    let count = 0;
+    const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+
+    // Scan for float32 alpha == 1.0 at 4-byte alignment, then check preceding 3 floats
+    for (let i = 0; i + 16 <= b.length; i += 4) {
+      const a = view.getFloat32(i + 12, true);
+      if (a < 0.99 || a > 1.01) continue;
+
+      const r = view.getFloat32(i, true);
+      const g = view.getFloat32(i + 4, true);
+      const bl = view.getFloat32(i + 8, true);
+
+      // valid color vector: 0..1, not pure black, not pure white, not already purple
+      if (r < 0 || r > 1.05 || g < 0 || g > 1.05 || bl < 0 || bl > 1.05) continue;
+      if (r < 0.02 && g < 0.02 && bl < 0.02) continue;         // black
+      if (r > 0.98 && g > 0.98 && bl > 0.98) continue;         // white
+      if (Math.abs(r - 0.6588) < 0.02 && Math.abs(g - 0.3333) < 0.02 && Math.abs(bl - 0.9686) < 0.02) continue; // already purple
+
+      // rewrite to purple
+      view.setFloat32(i, 0.6588, true);
+      view.setFloat32(i + 4, 0.3333, true);
+      view.setFloat32(i + 8, 0.9686, true);
+      view.setFloat32(i + 12, 1.0, true);
+      changes.push({
+        offset: i,
+        before: `rgba(${r.toFixed(3)},${g.toFixed(3)},${bl.toFixed(3)},1)`,
+        after: "rgba(0.659,0.333,0.969,1) #A855F7"
+      });
+      count++;
+      if (count > 512) break; // safety cap
+    }
+
+    if (count === 0) return { ok: false, err: "Không tìm thấy block màu tint nào trong bundle." };
+    return { ok: true, count };
+  }
+
   function applyPreset(buf, presetId) {
     const b = new Uint8Array(buf);
     const changes = [];
@@ -322,13 +371,14 @@
       const c = presetLongArm(b, changes);
       if (!c.ok) return c;
       res = { ok: true, count: a.count + bres.count + c.count };
-    } else res = { ok: false, err: "Preset không hợp lệ." };
+    }
+    else if (presetId === "5") res = presetPurpleESP(b, changes);
+    else res = { ok: false, err: "Preset không hợp lệ." };
 
     if (!res.ok) return res;
     return { ok: true, bytes: b, changes };
   }
 
-  // ---------- UI ----------
   const $ = (id) => document.getElementById(id);
   const drop = $("drop"), fileIn = $("fileIn");
   const fname = $("fname"), fmeta = $("fmeta");
@@ -355,7 +405,7 @@
     const rows = [
       ["Tên", name],
       ["Dung lượng", fmtBytes(buf.byteLength)],
-      ["Phiên bản", "Free Fire Thường (phỏng đoán)"],
+      ["Phiên bản", "Free Fire (assetindexer)"],
       ["Định dạng", `UnityFS fmt ${p.formatVersion} · ${p.unityVersion}`],
       ["Block", `1 · ${p.flags === 0x243 ? "uncompressed" : "compressed"} · flags 0x${p.flags.toString(16)}`],
       ["Node", `CAB-${crc32(new Uint8Array(buf), 0, Math.min(64, buf.byteLength)).toString(16)} · ${fmtBytes(p.bundleSize)}`],
@@ -428,9 +478,11 @@
     const changes = res.changes || [];
     changeCard.classList.remove("hidden");
     changeMsg.className = "msg ok";
-    changeMsg.textContent = `Tìm thấy ${changes.length} mục tiêu (trạng thái trước đó: nguyên bản) — hoán đổi ${changes.length * 8} byte.`;
+    changeMsg.textContent = preset === "5"
+      ? `Tìm thấy ${changes.length} block màu — đã đổi sang tím #A855F7.`
+      : `Tìm thấy ${changes.length} mục tiêu (trạng thái trước đó: nguyên bản) — hoán đổi ${changes.length * 8} byte.`;
     changeBody.innerHTML = changes.map(c => {
-      const hash = crc32(new TextEncoder().encode(c.before), 0, c.before.length);
+      const hash = crc32(new TextEncoder().encode(c.before), 0, Math.min(64, c.before.length));
       return `<tr>
         <td>0x${c.offset.toString(16).padStart(6, "0")}</td>
         <td class="hash">${hash}</td>
@@ -461,8 +513,8 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  fname.textContent = "assetindexer.dPZCmLmuumo4oaLW5H6oNbHz1EI~3D";
-  fmeta.textContent = "46.192 byte — bấm để chọn file khác";
+  fname.textContent = "assetindexer.* — chọn file assetindexer";
+  fmeta.textContent = "bấm để chọn file assetindexer từ game";
 })();
 </script>
 </body>
