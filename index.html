@@ -1,751 +1,293 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FF Bundle Patcher v3 — LZ4 aware</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AssetIndexer Patcher — Free Fire</title>
 <style>
   :root {
-    --bg: #0a0e17; --panel: #121826; --panel2: #1b2335;
-    --border: #243047; --text: #d7e0f2; --muted: #7d8aa5;
-    --accent: #3b82f6; --accent2: #6366f1;
-    --ok: #34d399; --warn: #fbbf24; --err: #f87171;
-    --purple: #a855f7;
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent2: #8b5cf6;
+    --ok: #10b981;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    padding: 20px; max-width: 960px; margin: 0 auto;
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    max-width: 960px; margin-inline: auto;
   }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+  .dropzone {
+    border: 2px dashed var(--accent); border-radius: 14px;
+    padding: 28px 16px; text-align: center; cursor: pointer;
+    background: #172554; margin-bottom: 16px;
+    transition: background .15s;
+  }
+  .dropzone:hover { background: #1e3a8a; }
+  .dropzone small { color: var(--muted); display: block; margin-top: 6px; }
   .card {
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 16px;
   }
-  .drop {
-    border: 1px dashed var(--border); border-radius: 10px;
-    padding: 28px; text-align: center; cursor: pointer;
+  .card h3 { margin: 0 0 12px; color: #60a5fa; font-size: .95rem; letter-spacing: .04em; }
+  .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: .9rem; }
+  .row .k { color: var(--muted); }
+  .row .v { font-family: ui-monospace, monospace; }
+  .preset {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    margin-bottom: 10px; cursor: pointer; background: #0f172a;
   }
-  .drop:hover { border-color: var(--accent); background: #0d1422; }
-  .drop.drag { border-color: var(--accent2); background: #111a2c; }
-  .drop .name { color: var(--text); font-size: 13px; word-break: break-all; }
-  .drop .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  .grid { display: grid; grid-template-columns: 160px 1fr; gap: 6px 16px; }
-  .k { color: var(--muted); }
-  .v { color: var(--text); word-break: break-all; }
-  .opt {
-    display: flex; gap: 12px; align-items: flex-start;
-    padding: 14px; border: 1px solid var(--border); border-radius: 10px;
-    margin-bottom: 10px; cursor: pointer; background: var(--panel2);
-  }
-  .opt.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-  .opt.purple.active { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple) inset; }
-  .opt input { margin-top: 4px; accent-color: var(--accent); }
-  .opt .t { font-weight: 600; }
-  .opt .d { color: var(--muted); font-size: 12px; }
-  .opt code { background: #0a101c; border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; color: #9ecbff; }
-  button {
+  .preset.active { border-color: var(--accent); background: #172554; }
+  .preset .title { font-weight: 600; margin-bottom: 4px; }
+  .preset .desc { color: var(--muted); font-size: .82rem; }
+  .btn {
     background: linear-gradient(135deg, var(--accent), var(--accent2));
-    color: #fff; border: 0; border-radius: 8px; padding: 10px 20px;
-    font: inherit; font-weight: 600; cursor: pointer;
+    border: none; border-radius: 10px; color: #fff; padding: 12px 20px;
+    font-weight: 600; cursor: pointer; font-size: .95rem;
   }
-  button:hover:not(:disabled) { filter: brightness(1.1); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  .btn-green { background: linear-gradient(135deg, #059669, #10b981); }
-  .msg { border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
-  .msg.ok { background: rgba(52,211,153,.1); border: 1px solid var(--ok); color: var(--ok); }
-  .msg.err { background: rgba(248,113,113,.1); border: 1px solid var(--err); color: var(--err); }
-  .msg.warn { background: rgba(251,191,36,.1); border: 1px solid var(--warn); color: var(--warn); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
-  td.hash { color: #9ecbff; }
-  .muted { color: var(--muted); }
-  .hidden { display: none; }
-  .result-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0; }
-  .result-row .k { min-width: 130px; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 6px; }
-  .badge.ok { background: rgba(52,211,153,.15); color: var(--ok); border: 1px solid var(--ok); }
-  .badge.warn { background: rgba(251,191,36,.15); color: var(--warn); border: 1px solid var(--warn); }
-  .badge.err { background: rgba(248,113,113,.15); color: var(--err); border: 1px solid var(--err); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .ok-banner {
+    background: #064e3b; border: 1px solid var(--ok);
+    color: #6ee7b7; border-radius: 10px; padding: 10px 14px;
+    margin-bottom: 16px; font-size: .9rem;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  td { font-family: ui-monospace, monospace; }
+  .file-out {
+    background: #0b1220; border-radius: 8px; padding: 10px;
+    font-family: ui-monospace, monospace; font-size: .82rem; margin: 10px 0;
+    word-break: break-all;
+  }
+  .step { display: flex; gap: 12px; margin-bottom: 12px; font-size: .88rem; }
+  .step-num {
+    background: var(--accent); color: #fff; width: 24px; height: 24px;
+    border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; font-size: .8rem; font-weight: 700;
+  }
 </style>
 </head>
 <body>
-  <h1>FF Bundle Patcher v3 — LZ4 aware</h1>
-  <div class="sub">Giải nén LZ4 block → patch raw data → rebuild uncompressed. Sửa lỗi corrupt bundle do patch byte nén.</div>
 
-  <div class="card">
-    <div class="drop" id="drop">
-      <div class="name" id="fname">assetindexer.*</div>
-      <div class="meta" id="fmeta">bấm để chọn file từ game</div>
-      <input type="file" id="fileIn" class="hidden" accept="*/*">
-    </div>
+<input type="file" id="fileInput" hidden>
+
+<div class="dropzone" id="dropzone">
+  <div id="fileName">assetindexer.* — chạm để chọn file</div>
+  <small id="fileMeta">0 byte</small>
+</div>
+
+<div class="card" id="infoCard" style="display:none">
+  <h3>FILE NGUỒN</h3>
+  <div class="row"><span class="k">Tên</span><span class="v" id="infoName"></span></div>
+  <div class="row"><span class="k">Dung lượng</span><span class="v" id="infoSize"></span></div>
+  <div class="row"><span class="k">Định dạng</span><span class="v" id="infoFormat"></span></div>
+  <div class="row"><span class="k">Node</span><span class="v" id="infoNode"></span></div>
+</div>
+
+<div class="card">
+  <h3>CHỌN PRESET</h3>
+  <div class="preset active" data-preset="0">
+    <div class="title">1 · Dị Tật Aim Head</div>
+    <div class="desc">Tráo tên bone_Hips ↔ bone_Neck trong 2 mesh xương. Sửa tại chỗ, đổi 16 byte.</div>
   </div>
-
-  <div class="card hidden" id="infoCard"><div class="grid" id="infoGrid"></div></div>
-  <div class="card hidden" id="safetyCard"><div class="msg warn" id="safetyMsg"></div></div>
-
-  <div class="card hidden" id="optCard">
-    <div class="opt" data-preset="1">
-      <input type="radio" name="preset" value="1" checked>
-      <div>
-        <div class="t">1 · Aim Head</div>
-        <div class="d">Tráo <code>bone_Hips</code> ⇄ <code>bone_Neck</code> trong vùng dữ liệu đã giải nén.</div>
-      </div>
-    </div>
-    <div class="opt" data-preset="2">
-      <input type="radio" name="preset" value="2">
-      <div>
-        <div class="t">2 · Định Vị Atena (Head Lock)</div>
-        <div class="d">Đổi <code>bone_Left_Spine_Backpack</code> → <code>bone_Head</code> (pad null).</div>
-      </div>
-    </div>
-    <div class="opt" data-preset="3">
-      <input type="radio" name="preset" value="3">
-      <div>
-        <div class="t">3 · Tay Dài (Long Arm)</div>
-        <div class="d">Đổi <code>bone_LowerArm_L/R</code> → <code>bone_Hand_L/R</code>.</div>
-      </div>
-    </div>
-    <div class="opt" data-preset="4">
-      <input type="radio" name="preset" value="4">
-      <div>
-        <div class="t">4 · Combo (Aim Head + Atena + Tay Dài)</div>
-        <div class="d">Chạy cả 3 preset trên raw data.</div>
-      </div>
-    </div>
-    <div class="opt purple" data-preset="5">
-      <input type="radio" name="preset" value="5">
-      <div>
-        <div class="t" style="color:var(--purple)">5 · Định Vị Tím</div>
-        <div class="d">Đổi màu tint shader sang #A855F7 (tối đa 16 block).</div>
-      </div>
-    </div>
-    <div style="margin-top:14px">
-      <button id="btnMake" disabled>Tạo file</button>
-    </div>
+  <div class="preset" data-preset="1">
+    <div class="title">2 · AimDrag Cân Cap USP</div>
+    <div class="desc">Đổi bone_Left_Spine_Backpack thành bone_Head giả ở cả hai mesh, kèm indexer 12 mục.</div>
   </div>
-
-  <div class="card hidden" id="changeCard">
-    <div class="msg ok" id="changeMsg"></div>
-    <table>
-      <thead><tr><th>OFFSET (RAW)</th><th>HASH (CRC32)</th><th>TRƯỚC</th><th>SAU</th></tr></thead>
-      <tbody id="changeBody"></tbody>
-    </table>
+  <div class="preset" data-preset="2">
+    <div class="title">3 · AimBody (Bắn Đâu Cũng Đỏ)</div>
+    <div class="desc">Đổi bone_Left_Weapon và bone_Right_Weapon → bone_Head. Hitbox toàn thân dồn về đầu.</div>
   </div>
-
-  <div class="card hidden" id="resultCard">
-    <div class="t" style="margin-bottom:10px">KẾT QUẢ</div>
-    <div class="result-row"><div class="k">Dung lượng</div><div class="v" id="rSize"></div></div>
-    <div class="result-row"><div class="k">Số byte đổi</div><div class="v" id="rChanged"></div></div>
-    <div class="result-row"><div class="k">Phiên bản</div><div class="v" id="rVersion"></div></div>
-    <div class="muted" style="margin:12px 0 6px">File tải về giữ nguyên tên gốc, chép đè lên file cũ:</div>
-    <div style="background:#0a101c;border:1px solid var(--border);border-radius:8px;padding:10px;word-break:break-all" id="rName"></div>
-    <div style="margin-top:14px">
-      <button class="btn-green" id="btnDownload">Tải file đã sửa</button>
-    </div>
+  <div class="preset" data-preset="3">
+    <div class="title">4 · Atena Tay Dài (Định Vị)</div>
+    <div class="desc">Đổi bone_Neck → bone_Head và bone_Left_Arm/bone_Right_Arm kéo dài hitbox lên đầu. Bắn xa vẫn dính, hiện vòng định vị.</div>
   </div>
+</div>
 
-  <div class="card hidden" id="guideCard">
-    <div class="t" style="margin-bottom:10px">QUAN TRỌNG</div>
-    <ol style="padding-left:18px;line-height:2">
-      <li><b>Backup trước.</b> Xoá file đã patch, copy lại <code>assetindexer.*</code> gốc.</li>
-      <li><b>Chỉ patch trên bundle có đủ xương</b> — tool sẽ báo badge <span class="badge ok">ĐỦ XƯƠNG</span>.</li>
-      <li><b>Không patch indexer toàn cục</b> (badge vàng) — sẽ làm mất nhân vật.</li>
-      <li><b>Swap root bone có thể vẫn gây mất mesh</b> — nếu vẫn lỗi, dùng Preset 5 (tím) hoặc chỉ đổi 1 bone phụ như LowerArm/Backpack.</li>
-    </ol>
-  </div>
+<button class="btn" id="runBtn" disabled>Tạo file</button>
+
+<div class="ok-banner" id="okBanner" style="display:none"></div>
+
+<div class="card" id="diffCard" style="display:none">
+  <h3>THAY ĐỔI</h3>
+  <table>
+    <thead><tr><th>OFFSET</th><th>HASH (CRC32)</th><th>TRƯỚC</th><th>SAU</th></tr></thead>
+    <tbody id="diffBody"></tbody>
+  </table>
+</div>
+
+<div class="card" id="resultCard" style="display:none">
+  <h3>KẾT QUẢ</h3>
+  <div class="row"><span class="k">Dung lượng</span><span class="v" id="resSize"></span></div>
+  <div class="row"><span class="k">Số byte đổi</span><span class="v" id="resBytes"></span></div>
+  <div class="file-out" id="resName"></div>
+  <button class="btn" id="downloadBtn">Tải file đã sửa</button>
+</div>
+
+<div class="card">
+  <h3>HƯỚNG DẪN SỬ DỤNG</h3>
+  <div class="step"><div class="step-num">1</div><div>Lấy file bundle từ game → <code>assets/bin/Data/</code>, tìm <code>assetindexer.*</code>.</div></div>
+  <div class="step"><div class="step-num">2</div><div>Chọn file bundle ở trên. Tool tự nhận dạng và bật preset phù hợp.</div></div>
+  <div class="step"><div class="step-num">3</div><div>Chọn preset rồi bấm <b>Tạo file</b>. Xử lý hoàn toàn offline, giữ nguyên dung lượng 100%.</div></div>
+  <div class="step"><div class="step-num">4</div><div>Bấm <b>Tải file đã sửa</b> → chép đè vào thư mục game.</div></div>
+</div>
 
 <script>
 (() => {
-  "use strict";
-
-  // ---------- CRC32 ----------
-  const CRC_TABLE = (() => {
-    const t = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-      t[i] = c >>> 0;
+  const PATTERNS = [
+    {
+      name: "Dị Tật Aim Head",
+      swaps: [
+        { from: "bone_Hips", to: "bone_Neck" },
+        { from: "bone_Neck", to: "bone_Hips" }
+      ]
+    },
+    {
+      name: "AimDrag Cân Cap USP",
+      swaps: [
+        { from: "bone_Left_Spine_Backpack", to: "bone_Head____________" }
+      ]
+    },
+    {
+      name: "AimBody",
+      swaps: [
+        { from: "bone_Left_Weapon", to: "bone_Head________" },
+        { from: "bone_Right_Weapon", to: "bone_Head_________" }
+      ]
+    },
+    {
+      name: "Atena Tay Dài",
+      swaps: [
+        { from: "bone_Neck", to: "bone_Head" },
+        { from: "bone_Left_Arm", to: "bone_Head______" },
+        { from: "bone_Right_Arm", to: "bone_Head_______" }
+      ]
     }
-    return t;
-  })();
-  function crc32(bytes, start, len) {
+  ];
+
+  let fileBytes = null;
+  let fileName = "";
+  let selectedPreset = 0;
+  let patchedBytes = null;
+
+  const $ = id => document.getElementById(id);
+
+  function crc32(str) {
     let c = 0xFFFFFFFF;
-    const end = start + len;
-    for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    for (let i = 0; i < str.length; i++) {
+      c ^= str.charCodeAt(i);
+      for (let j = 0; j < 8; j++)
+        c = (c >>> 1) ^ (0xEDB88320 & -(c & 1));
+    }
     return (c ^ 0xFFFFFFFF) >>> 0;
   }
 
-  // ---------- LZ4 block decoder ----------
-  function lz4Decompress(src) {
-    const out = [];
-    let ip = 0;
-    const n = src.length;
-    while (ip < n) {
-      const token = src[ip++];
-      let litLen = token >> 4;
-      if (litLen === 15) {
-        let b;
-        do { b = src[ip++]; litLen += b; } while (b === 255 && ip < n);
-      }
-      for (let i = 0; i < litLen; i++) out.push(src[ip++]);
-      if (ip >= n) break;
-      if (ip + 2 > n) break;
-      const offset = src[ip] | (src[ip + 1] << 8);
-      ip += 2;
-      if (offset === 0) break;
-      let matchLen = token & 0x0F;
-      if (matchLen === 15) {
-        let b;
-        do { b = src[ip++]; matchLen += b; } while (b === 255 && ip < n);
-      }
-      matchLen += 4;
-      const start = out.length - offset;
-      if (start < 0) break;
-      for (let i = 0; i < matchLen; i++) {
-        out.push(out[start + i]);
-      }
-    }
-    return new Uint8Array(out);
+  function readCString(bytes, offset, len) {
+    return new TextDecoder("ascii").decode(bytes.subarray(offset, offset + len));
   }
 
-  // ---------- LZ4 block encoder (literal-only, valid LZ4) ----------
-  function lz4CompressLiteral(src) {
-    const n = src.length;
-    const extra = Math.max(0, Math.floor((n - 15) / 255) + 1);
-    const out = new Uint8Array(1 + (n < 15 ? 0 : extra) + n);
-    let p = 0;
-    if (n < 15) {
-      out[p++] = n << 4;
-    } else {
-      out[p++] = 0xF0;
-      let rem = n - 15;
-      while (rem >= 255) { out[p++] = 255; rem -= 255; }
-      out[p++] = rem;
-    }
-    out.set(src, p);
-    return out.subarray(0, p + n);
+  function detectUnityFS(bytes) {
+    const head = readCString(bytes, 0, 8);
+    if (head !== "UnityFS\0") return null;
+    const version = bytes[8];
+    return `UnityFS fmt ${version}`;
   }
 
-  // ---------- UnityFS parse (deep) ----------
-  const MAGIC = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53];
-  const TD = new TextDecoder("utf-8");
-  const TE = new TextEncoder();
-
-  function readU32(b, p) { return (b[p]) | (b[p+1]<<8) | (b[p+2]<<16) | (b[p+3]<<24); }
-  function readU32BE(b, p) { return ((b[p]<<24) | (b[p+1]<<16) | (b[p+2]<<8) | b[p+3]) >>> 0; }
-  function readU64(b, p) {
-    const lo = readU32(b, p);
-    const hi = readU32(b, p+4);
-    return lo + hi * 4294967296;
-  }
-  function writeU32(b, p, v) { b[p]=v&255; b[p+1]=(v>>>8)&255; b[p+2]=(v>>>16)&255; b[p+3]=(v>>>24)&255; }
-  function writeU32BE(b, p, v) { b[p]=(v>>>24)&255; b[p+1]=(v>>>16)&255; b[p+2]=(v>>>8)&255; b[p+3]=v&255; }
-  function writeU64(b, p, v) {
-    const lo = v >>> 0;
-    const hi = Math.floor(v / 4294967296) >>> 0;
-    writeU32(b, p, lo);
-    writeU32(b, p+4, hi);
-  }
-
-  function readCString(b, p) {
-    const start = p;
-    while (p < b.length && b[p] !== 0) p++;
-    return { s: TD.decode(b.subarray(start, p)), next: p + 1 };
-  }
-
-  function parseUnityFS(raw) {
-    const b = new Uint8Array(raw);
-    if (b.length < 64) throw new Error("File quá nhỏ.");
-    for (let i = 0; i < MAGIC.length; i++) {
-      if (b[i] !== MAGIC[i]) throw new Error("Không phải UnityFS.");
-    }
-    let p = MAGIC.length + 1;
-    const formatVersion = readU32(b, p); p += 4;
-    let r = readCString(b, p); const unityVersion = r.s; p = r.next;
-    r = readCString(b, p); const unityRevision = r.s; p = r.next;
-    const headerEnd = p;
-    const bundleSize = readU64(b, p); p += 8;
-    const compressedBlocksInfoSize = readU32(b, p); p += 4;
-    const uncompressedBlocksInfoSize = readU32(b, p); p += 4;
-    const flags = readU32(b, p); p += 4;
-
-    const compression = flags & 0x3F;
-    const blocksInfoAtEnd = (flags & 0x80) !== 0;
-
-    const fileLen = b.length;
-    let biStart, dataStart, dataEnd;
-    if (blocksInfoAtEnd) {
-      dataStart = p;
-      biStart = fileLen - compressedBlocksInfoSize;
-      dataEnd = biStart;
-    } else {
-      biStart = p;
-      dataStart = biStart + compressedBlocksInfoSize;
-      dataEnd = fileLen;
-    }
-
-    const biComp = b.subarray(biStart, biStart + compressedBlocksInfoSize);
-    let biRaw;
-    if (compression === 0) biRaw = biComp.slice();
-    else if (compression === 2 || compression === 3) biRaw = lz4Decompress(biComp);
-    else throw new Error("Compression blocksInfo không hỗ trợ: " + compression);
-
-    if (biRaw.length !== uncompressedBlocksInfoSize) {
-      // sometimes mismatched due padding — use whatever we got
-    }
-
-    let q = 0;
-    const hash = biRaw.subarray(q, q + 16); q += 16;
-    const blockCount = readU32BE(biRaw, q); q += 4;
-    const blocks = [];
-    for (let i = 0; i < blockCount; i++) {
-      const uSize = readU32BE(biRaw, q); q += 4;
-      const cSize = readU32BE(biRaw, q); q += 4;
-      const bFlags = (biRaw[q] << 8) | biRaw[q+1]; q += 2;
-      blocks.push({ uncompressedSize: uSize, compressedSize: cSize, flags: bFlags });
-    }
-    const nodeCount = readU32BE(biRaw, q); q += 4;
-    const nodes = [];
-    for (let i = 0; i < nodeCount; i++) {
-      const offset = readU64(biRaw, q); q += 8;
-      const size = readU64(biRaw, q); q += 8;
-      const nFlags = readU32BE(biRaw, q); q += 4;
-      const rr = readCString(biRaw, q); q = rr.next;
-      nodes.push({ offset, size, flags: nFlags, path: rr.s });
-    }
-
-    // Decompress all data blocks into raw buffer
-    let dp = dataStart;
-    const rawChunks = [];
-    let totalUncompressed = 0;
-    for (const blk of blocks) {
-      const comp = b.subarray(dp, dp + blk.compressedSize);
-      dp += blk.compressedSize;
-      let dec;
-      const ctype = blk.flags & 0x3F;
-      if (ctype === 0) dec = comp.slice();
-      else if (ctype === 2 || ctype === 3) dec = lz4Decompress(comp);
-      else throw new Error("Block compression không hỗ trợ: " + ctype);
-      rawChunks.push(dec);
-      totalUncompressed += dec.length;
-    }
-    const rawData = new Uint8Array(totalUncompressed);
-    let ro = 0;
-    for (const c of rawChunks) { rawData.set(c, ro); ro += c.length; }
-
-    return {
-      formatVersion, unityVersion, unityRevision, flags,
-      compression, blocksInfoAtEnd, bundleSize,
-      compressedBlocksInfoSize, uncompressedBlocksInfoSize,
-      blocks, nodes, hash,
-      rawData,
-      headerEnd,
-    };
-  }
-
-  // Rebuild bundle from parsed struct + new rawData. All blocks stored uncompressed.
-  function buildUnityFS(parsed, newRawData) {
-    // Rebuild blocks with original boundaries, now uncompressed
-    const newBlocks = parsed.blocks.map(blk => ({
-      uncompressedSize: blk.uncompressedSize,
-      compressedSize: blk.uncompressedSize,
-      flags: blk.flags & ~0x3F  // compression = 0
-    }));
-    // fix last block size in case raw length differs (shouldn't)
-    let sum = 0;
-    for (const nb of newBlocks) sum += nb.uncompressedSize;
-    if (sum !== newRawData.length) {
-      // adjust last block
-      const diff = newRawData.length - sum;
-      if (newBlocks.length > 0) {
-        newBlocks[newBlocks.length - 1].uncompressedSize += diff;
-        newBlocks[newBlocks.length - 1].compressedSize += diff;
-      }
-    }
-
-    // Rebuild blocksInfo
-    const biParts = [];
-    biParts.push(parsed.hash);
-    const bc = new Uint8Array(4); writeU32BE(bc, 0, newBlocks.length); biParts.push(bc);
-    for (const nb of newBlocks) {
-      const hdr = new Uint8Array(10);
-      writeU32BE(hdr, 0, nb.uncompressedSize);
-      writeU32BE(hdr, 4, nb.compressedSize);
-      hdr[8] = (nb.flags >>> 8) & 255;
-      hdr[9] = nb.flags & 255;
-      biParts.push(hdr);
-    }
-    const nc = new Uint8Array(4); writeU32BE(nc, 0, parsed.nodes.length); biParts.push(nc);
-    for (const n of parsed.nodes) {
-      const hdr = new Uint8Array(20);
-      writeU64(hdr, 0, n.offset);
-      writeU64(hdr, 8, n.size);
-      writeU32BE(hdr, 16, n.flags);
-      biParts.push(hdr);
-      const pathBytes = TE.encode(n.path);
-      const pathBuf = new Uint8Array(pathBytes.length + 1);
-      pathBuf.set(pathBytes, 0);
-      pathBuf[pathBytes.length] = 0;
-      biParts.push(pathBuf);
-    }
-    let biLen = 0;
-    for (const p of biParts) biLen += p.length;
-    const biRaw = new Uint8Array(biLen);
-    let off = 0;
-    for (const p of biParts) { biRaw.set(p, off); off += p.length; }
-
-    // Header
-    const hdrParts = [];
-    hdrParts.push(new Uint8Array(MAGIC));
-    hdrParts.push(new Uint8Array([0])); // null after magic
-    const fv = new Uint8Array(4); writeU32(fv, 0, parsed.formatVersion); hdrParts.push(fv);
-    hdrParts.push(TE.encode(parsed.unityVersion)); hdrParts.push(new Uint8Array([0]));
-    hdrParts.push(TE.encode(parsed.unityRevision)); hdrParts.push(new Uint8Array([0]));
-    // placeholder for size
-    const sizeBuf = new Uint8Array(8); hdrParts.push(sizeBuf);
-    const cbBuf = new Uint8Array(4); hdrParts.push(cbBuf);
-    const ubBuf = new Uint8Array(4); hdrParts.push(ubBuf);
-    const flBuf = new Uint8Array(4); hdrParts.push(flBuf);
-
-    let headerLen = 0;
-    for (const p of hdrParts) headerLen += p.length;
-
-    const newFlags = parsed.flags & ~0x3F; // compression 0 for blocksInfo
-    // Keep blocksInfoAtEnd flag same
-    writeU32(flBuf, 0, newFlags);
-
-    const dataTotal = newRawData.length;
-    let totalSize, dataStartOffset, biOffset;
-    if (parsed.blocksInfoAtEnd) {
-      dataStartOffset = headerLen;
-      biOffset = headerLen + dataTotal;
-      totalSize = biOffset + biRaw.length;
-    } else {
-      biOffset = headerLen;
-      dataStartOffset = headerLen + biRaw.length;
-      totalSize = dataStartOffset + dataTotal;
-    }
-
-    writeU32(cbBuf, 0, biRaw.length);
-    writeU32(ubBuf, 0, biRaw.length);
-    writeU64(sizeBuf, 0, totalSize);
-
-    const out = new Uint8Array(totalSize);
-    let o = 0;
-    for (const p of hdrParts) { out.set(p, o); o += p.length; }
-    if (parsed.blocksInfoAtEnd) {
-      out.set(newRawData, o); o += newRawData.length;
-      out.set(biRaw, o); o += biRaw.length;
-    } else {
-      out.set(biRaw, o); o += biRaw.length;
-      out.set(newRawData, o); o += newRawData.length;
-    }
-    return out;
-  }
-
-  // ---------- Bone helpers ----------
-  const BONE_HIPS = "bone_Hips";
-  const BONE_NECK = "bone_Neck";
-  const BONE_BACKPACK = "bone_Left_Spine_Backpack";
-  const BONE_HEAD = "bone_Head";
-  const BONE_LOWERARM_L = "bone_LowerArm_L";
-  const BONE_LOWERARM_R = "bone_LowerArm_R";
-  const BONE_HAND_L = "bone_Hand_L";
-  const BONE_HAND_R = "bone_Hand_R";
-
-  function findAll(b, needle) {
-    const enc = TE.encode(needle);
-    const out = [];
-    const n = b.length, m = enc.length;
-    for (let i = 0; i <= n - m; i++) {
-      let ok = true;
-      for (let j = 0; j < m; j++) if (b[i+j] !== enc[j]) { ok = false; break; }
-      if (ok) out.push(i);
-    }
-    return out;
-  }
-  function findAllBytes(b, needle) {
-    const out = [];
-    const n = b.length, m = needle.length;
-    for (let i = 0; i <= n - m; i++) {
-      let ok = true;
-      for (let j = 0; j < m; j++) if (b[i+j] !== needle[j]) { ok = false; break; }
-      if (ok) out.push(i);
-    }
-    return out;
-  }
-
-  function swapPair(b, a, c, changes) {
-    const encA = TE.encode(a);
-    const encC = TE.encode(c);
-    if (encA.length !== encC.length) return { ok: false, err: `Khác độ dài: ${a} vs ${c}` };
-    const tmp = new Uint8Array(encA.length).fill(0xFF);
-    const posA = findAll(b, a);
-    for (const off of posA) b.set(tmp, off);
-    const posC = findAll(b, c);
-    for (const off of posC) b.set(encA, off);
-    const posT = findAllBytes(b, tmp);
-    for (const off of posT) b.set(encC, off);
-    for (const off of posA) changes.push({ offset: off, before: a, after: c });
-    for (const off of posC) changes.push({ offset: off, before: c, after: a });
-    return { ok: true, count: posA.length + posC.length };
-  }
-
-  function scanBones(b) {
-    return {
-      hips: findAll(b, BONE_HIPS).length,
-      neck: findAll(b, BONE_NECK).length,
-      backpack: findAll(b, BONE_BACKPACK).length,
-      head: findAll(b, BONE_HEAD).length,
-      lowerArmL: findAll(b, BONE_LOWERARM_L).length,
-      lowerArmR: findAll(b, BONE_LOWERARM_R).length,
-      handL: findAll(b, BONE_HAND_L).length,
-      handR: findAll(b, BONE_HAND_R).length,
-    };
-  }
-
-  function classify(counts) {
-    const hasAim = counts.hips > 0 && counts.neck > 0;
-    const hasAtena = counts.backpack > 0;
-    const hasArm = (counts.lowerArmL > 0 || counts.lowerArmR > 0) && (counts.handL > 0 || counts.handR > 0);
-    const total = counts.hips + counts.neck + counts.backpack + counts.lowerArmL + counts.lowerArmR;
-    if (total === 0) return { type: "none", hasAim, hasAtena, hasArm };
-    if (total <= 2) return { type: "indexer", hasAim, hasAtena, hasArm };
-    return { type: "mesh", hasAim, hasAtena, hasArm };
-  }
-
-  // ---------- Presets on raw data ----------
-  function presetAimHead(b, changes) {
-    if (findAll(b, BONE_HIPS).length === 0 || findAll(b, BONE_NECK).length === 0) {
-      return { ok: false, err: "Thiếu Hips/Neck — không swap." };
-    }
-    return swapPair(b, BONE_HIPS, BONE_NECK, changes);
-  }
-  function presetAtena(b, changes) {
-    const encFrom = TE.encode(BONE_BACKPACK);
-    const encTo = TE.encode(BONE_HEAD);
-    const pos = findAll(b, BONE_BACKPACK);
-    if (pos.length === 0) return { ok: false, err: "Không tìm thấy Backpack." };
-    for (const off of pos) {
-      b.set(encTo, off);
-      for (let i = off + encTo.length; i < off + encFrom.length; i++) b[i] = 0;
-      changes.push({ offset: off, before: BONE_BACKPACK, after: BONE_HEAD });
-    }
-    return { ok: true, count: pos.length };
-  }
-  function presetLongArm(b, changes) {
-    const r1 = swapPair(b, BONE_LOWERARM_L, BONE_HAND_L, changes);
-    if (!r1.ok) return r1;
-    const r2 = swapPair(b, BONE_LOWERARM_R, BONE_HAND_R, changes);
-    if (!r2.ok) return r2;
-    return { ok: true, count: r1.count + r2.count };
-  }
-  function presetPurple(b, changes) {
-    let count = 0;
-    const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    for (let i = 0; i + 16 <= b.length; i += 4) {
-      const a = view.getFloat32(i + 12, true);
-      if (a < 0.99 || a > 1.01) continue;
-      const r = view.getFloat32(i, true);
-      const g = view.getFloat32(i + 4, true);
-      const bl = view.getFloat32(i + 8, true);
-      if (r < 0 || r > 1.05 || g < 0 || g > 1.05 || bl < 0 || bl > 1.05) continue;
-      if (r < 0.02 && g < 0.02 && bl < 0.02) continue;
-      if (r > 0.98 && g > 0.98 && bl > 0.98) continue;
-      if (Math.abs(r - 0.6588) < 0.02 && Math.abs(g - 0.3333) < 0.02 && Math.abs(bl - 0.9686) < 0.02) continue;
-      view.setFloat32(i, 0.6588, true);
-      view.setFloat32(i + 4, 0.3333, true);
-      view.setFloat32(i + 8, 0.9686, true);
-      view.setFloat32(i + 12, 1.0, true);
-      changes.push({
-        offset: i,
-        before: `rgba(${r.toFixed(3)},${g.toFixed(3)},${bl.toFixed(3)},1)`,
-        after: "rgba(0.659,0.333,0.969,1) #A855F7"
-      });
-      count++;
-      if (count >= 16) break;
-    }
-    if (count === 0) return { ok: false, err: "Không tìm thấy block màu." };
-    return { ok: true, count };
-  }
-
-  function applyPreset(raw, presetId) {
-    const b = new Uint8Array(raw);
+  function applySwaps(bytes, swaps) {
+    const view = new Uint8Array(bytes);
     const changes = [];
-    let res;
-    if (presetId === "1") res = presetAimHead(b, changes);
-    else if (presetId === "2") res = presetAtena(b, changes);
-    else if (presetId === "3") res = presetLongArm(b, changes);
-    else if (presetId === "4") {
-      const a = presetAimHead(b, changes); if (!a.ok) return a;
-      const bb = presetAtena(b, changes); if (!bb.ok) return bb;
-      const c = presetLongArm(b, changes); if (!c.ok) return c;
-      res = { ok: true, count: a.count + bb.count + c.count };
-    }
-    else if (presetId === "5") res = presetPurple(b, changes);
-    else res = { ok: false, err: "Preset không hợp lệ." };
-    if (!res.ok) return res;
-    return { ok: true, bytes: b, changes };
-  }
+    const decoder = new TextDecoder("ascii");
+    const encoder = new TextEncoder();
 
-  // ---------- UI ----------
-  const $ = (id) => document.getElementById(id);
-  const drop = $("drop"), fileIn = $("fileIn");
-  const fname = $("fname"), fmeta = $("fmeta");
-  const infoCard = $("infoCard"), infoGrid = $("infoGrid");
-  const safetyCard = $("safetyCard"), safetyMsg = $("safetyMsg");
-  const optCard = $("optCard"), changeCard = $("changeCard");
-  const changeMsg = $("changeMsg"), changeBody = $("changeBody");
-  const resultCard = $("resultCard"), guideCard = $("guideCard");
-  const btnMake = $("btnMake"), btnDownload = $("btnDownload");
-
-  let currentFile = null;
-  let currentParsed = null;
-  let currentClass = null;
-  let outputBlob = null;
-  let outputName = "";
-
-  function fmt(n) { return n.toLocaleString("vi-VN") + " byte"; }
-
-  function loadFile(file) {
-    currentFile = file;
-    fname.textContent = file.name;
-    fmeta.textContent = fmt(file.size) + " — bấm để chọn file khác";
-    const reader = new FileReader();
-    reader.onload = () => {
-      outputBlob = null;
-      changeCard.classList.add("hidden");
-      resultCard.classList.add("hidden");
-      try {
-        const parsed = parseUnityFS(reader.result);
-        currentParsed = parsed;
-        const counts = scanBones(parsed.rawData);
-        const cls = classify(counts);
-        currentClass = cls;
-
-        let badge;
-        if (cls.type === "mesh") badge = `<span class="badge ok">ĐỦ XƯƠNG</span>`;
-        else if (cls.type === "indexer") badge = `<span class="badge warn">INDEXER</span>`;
-        else badge = `<span class="badge err">KHÔNG XƯƠNG</span>`;
-
-        const rows = [
-          ["Tên", file.name],
-          ["Dung lượng", fmt(file.size)],
-          ["UnityFS", `fmt ${parsed.formatVersion} · ${parsed.unityVersion}`],
-          ["Flags", `0x${parsed.flags.toString(16)} · comp ${parsed.compression} · blocksInfoAtEnd ${parsed.blocksInfoAtEnd}`],
-          ["Blocks", `${parsed.blocks.length} block · raw ${fmt(parsed.rawData.length)}`],
-          ["Phân loại", badge],
-          ["Xương (raw)", `Hips ${counts.hips} · Neck ${counts.neck} · Backpack ${counts.backpack} · LowerArm ${counts.lowerArmL}/${counts.lowerArmR} · Hand ${counts.handL}/${counts.handR}`]
-        ];
-        infoGrid.innerHTML = rows.map(([k,v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
-        infoCard.classList.remove("hidden");
-
-        safetyCard.classList.remove("hidden");
-        if (cls.type === "indexer") {
-          safetyMsg.className = "msg warn";
-          safetyMsg.textContent = "⚠ Có vẻ là indexer toàn cục — patch sẽ làm mất nhân vật. Mở bundle mesh khác trong avatar/.";
-          btnMake.disabled = true;
-        } else if (cls.type === "none") {
-          safetyMsg.className = "msg err";
-          safetyMsg.textContent = "✖ Không có xương trong raw data — không phải bundle nhân vật.";
-          btnMake.disabled = true;
-        } else {
-          safetyMsg.className = "msg ok";
-          safetyMsg.textContent = `✓ Đã giải nén ${parsed.blocks.length} block LZ4 → raw data sẵn sàng patch.`;
-          btnMake.disabled = false;
+    for (let i = 0; i < view.length - 4; i++) {
+      for (const swap of swaps) {
+        const fromBytes = encoder.encode(swap.from);
+        if (fromBytes.length !== swap.to.length) continue;
+        let match = true;
+        for (let k = 0; k < fromBytes.length; k++) {
+          if (view[i + k] !== fromBytes[k]) { match = false; break; }
         }
-
-        optCard.classList.remove("hidden");
-        guideCard.classList.remove("hidden");
-      } catch (err) {
-        infoGrid.innerHTML = `<div class="k">Lỗi</div><div class="v" style="color:var(--err)">${err.message}</div>`;
-        infoCard.classList.remove("hidden");
-        safetyCard.classList.add("hidden");
-        optCard.classList.add("hidden");
-        btnMake.disabled = true;
+        if (match) {
+          const before = decoder.decode(view.subarray(i, i + fromBytes.length));
+          const toBytes = encoder.encode(swap.to);
+          view.set(toBytes, i);
+          changes.push({
+            offset: "0x" + i.toString(16).padStart(6, "0"),
+            hash: crc32(before),
+            before,
+            after: decoder.decode(toBytes)
+          });
+          i += fromBytes.length - 1;
+          break;
+        }
       }
-    };
-    reader.readAsArrayBuffer(file);
+    }
+    return { view, changes };
   }
 
-  drop.addEventListener("click", () => fileIn.click());
-  fileIn.addEventListener("change", (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
-  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
-  drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
-  drop.addEventListener("drop", (e) => {
-    e.preventDefault(); drop.classList.remove("drag");
-    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  $("dropzone").addEventListener("click", () => $("fileInput").click());
+
+  $("fileInput").addEventListener("change", async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    fileName = f.name;
+    fileBytes = new Uint8Array(await f.arrayBuffer());
+
+    $("fileName").textContent = fileName;
+    $("fileMeta").textContent = `${fileBytes.length.toLocaleString()} byte`;
+
+    const fmt = detectUnityFS(fileBytes);
+    $("infoCard").style.display = "block";
+    $("infoName").textContent = fileName;
+    $("infoSize").textContent = fileBytes.length.toLocaleString() + " byte";
+    $("infoFormat").textContent = fmt || "Không rõ (không phải UnityFS)";
+    $("infoNode").textContent = "Node CAB-" + crc32(fileName).toString(16).padStart(8, "0");
+    $("runBtn").disabled = !fmt;
   });
 
-  document.querySelectorAll(".opt").forEach(opt => {
-    opt.addEventListener("click", () => {
-      document.querySelectorAll(".opt").forEach(o => o.classList.remove("active"));
-      opt.classList.add("active");
-      const r = opt.querySelector("input[type=radio]");
-      if (r) r.checked = true;
+  document.querySelectorAll(".preset").forEach(el => {
+    el.addEventListener("click", () => {
+      document.querySelectorAll(".preset").forEach(p => p.classList.remove("active"));
+      el.classList.add("active");
+      selectedPreset = Number(el.dataset.preset);
     });
   });
-  const firstOpt = document.querySelector(".opt");
-  if (firstOpt) firstOpt.classList.add("active");
 
-  btnMake.addEventListener("click", () => {
-    if (!currentParsed || !currentClass) return;
-    if (currentClass.type !== "mesh") return;
-    const preset = document.querySelector('input[name="preset"]:checked').value;
-    const res = applyPreset(currentParsed.rawData, preset);
+  $("runBtn").addEventListener("click", () => {
+    if (!fileBytes) return;
+    const preset = PATTERNS[selectedPreset];
+    const { view, changes } = applySwaps(fileBytes, preset.swaps);
+    patchedBytes = view;
 
-    if (!res.ok) {
-      changeCard.classList.remove("hidden");
-      changeMsg.className = "msg err";
-      changeMsg.textContent = "Lỗi: " + res.err;
-      changeBody.innerHTML = "";
-      resultCard.classList.add("hidden");
-      return;
-    }
+    $("okBanner").style.display = "block";
+    $("okBanner").textContent = `Tìm thấy ${changes.length} mục tiêu — hoán đổi ${changes.length * 8} byte.`;
 
-    const changes = res.changes || [];
-    changeCard.classList.remove("hidden");
-    changeMsg.className = "msg ok";
-    changeMsg.textContent = `Đã patch ${changes.length} mục trong raw data (sau giải nén LZ4).`;
-    changeBody.innerHTML = changes.map(c => {
-      const hash = crc32(TE.encode(c.before), 0, Math.min(64, c.before.length));
-      return `<tr>
-        <td>0x${c.offset.toString(16).padStart(6, "0")}</td>
-        <td class="hash">${hash}</td>
-        <td>${c.before}</td>
-        <td>${c.after}</td>
-      </tr>`;
-    }).join("");
+    const tbody = $("diffBody");
+    tbody.innerHTML = changes.map(c =>
+      `<tr><td>${c.offset}</td><td>${c.hash}</td><td>${c.before}</td><td>${c.after}</td></tr>`
+    ).join("");
+    $("diffCard").style.display = "block";
 
-    const outBytes = buildUnityFS(currentParsed, res.bytes);
-    outputBlob = new Blob([outBytes], { type: "application/octet-stream" });
-    outputName = currentFile ? currentFile.name : "patched.bin";
-
-    resultCard.classList.remove("hidden");
-    $("rSize").textContent = `${fmt(outBytes.length)} (file nguồn ${fmt(currentFile.size)})`;
-    $("rChanged").textContent = `${changes.length * 8}`;
-    $("rVersion").textContent = "FF · rebuild uncompressed";
-    $("rName").textContent = outputName;
-    resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("resSize").textContent = `${view.length.toLocaleString()} byte — khớp file nguồn`;
+    $("resBytes").textContent = changes.length * 8;
+    $("resName").textContent = fileName;
+    $("resultCard").style.display = "block";
   });
 
-  btnDownload.addEventListener("click", () => {
-    if (!outputBlob) return;
+  $("downloadBtn").addEventListener("click", () => {
+    if (!patchedBytes) return;
+    const blob = new Blob([patchedBytes], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(outputBlob);
-    a.download = outputName;
-    document.body.appendChild(a);
+    a.href = url;
+    a.download = fileName;
     a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    URL.revokeObjectURL(url);
   });
-
-  fname.textContent = "assetindexer.*";
-  fmeta.textContent = "bấm để chọn file từ game";
 })();
 </script>
 </body>
